@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Part 4 Study Notes &amp; Flowcharts | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    h3 { color: var(--primary); font-size: 1.1rem; margin: 1.15rem 0 0.45rem; }
+    p { margin-bottom: 0.9rem; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.45rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    tr:nth-child(even) { background: #f8fafc; }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1: ALU &amp; Stack</a>
+      <a href="part2.html">Part 2: JSR / RTS</a>
+      <a href="part3.html">Part 3: BRK / RTI</a>
+      <a href="part4.html" style="color:#ffffff;font-weight:700;">Part 4 Simulator</a>
+      <a href="part4-notes.html" style="color:#38bdf8;font-weight:700;">Part 4 Study Notes</a>
+      <a href="part5.html">Part 5: Reset &amp; I/O</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Lecture &amp; Lab Companion Notes</span>
+      <h1>MOS 6502 Indexed Addressing &amp; Conditional Branching Pipeline</h1>
+      <p>Dynamic cycle counts, 8-bit ALU carry propagation across 256-byte pages, and two's-complement branch offsets supporting Simulator Part 4.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1: INDEXED ADDRESSING & PAGE CROSSING -->
+    <section>
+      <h2>1. Indexed Addressing (<code>LDA abs,X</code>) &amp; Page-Boundary Crossing Penalties</h2>
+      <p>Because the MOS 6502 possesses an <strong>8-bit ALU</strong> rather than a 16-bit address adder, calculating a 16-bit effective address such as <code>Base_Address + X</code> must be split into two sequential 8-bit additions:</p>
+      <ul>
+        <li><strong>Same-Page Fast Path (4 Cycles — e.g., <code>LDA $1050,X</code> with <code>X = $05</code>):</strong> In Cycle 3, while fetching Base Address High (<code>BAH = $10</code>) from memory, the ALU adds <code>BAL ($50) + X ($05) = $55</code>. Because no carry out occurs (<code>C = 0</code>), <code>BAH</code> does not need adjustment and <code>$1055</code> is read immediately in Cycle 4.</li>
+        <li><strong>Page-Boundary Penalty (5 Cycles — e.g., <code>LDA $10F0,X</code> with <code>X = $20</code>):</strong> Adding <code>$F0 + $20 = $110</code> produces low byte <code>$10</code> with an internal <strong>Carry = 1</strong>. In Cycle 4, the CPU outputs the partially computed, <em>unadjusted</em> address <code>$1010</code> (performing a dummy read) while the ALU increments <code>BAH ($10 + 1 = $11)</code>. The true effective address <code>$1110</code> is read in Cycle 5.</li>
+      </ul>
+
+      <div class="callout">
+        <strong>Why Store Instructions (<code>STA $1050,X</code>) Always Take 5 Cycles:</strong> Unlike <code>LDA</code>, a write instruction cannot safely perform a speculative write to an unadjusted page address (which would corrupt memory at <code>$1010</code>!). Therefore, <code>STA abs,X</code> always spends Cycle 4 performing a dummy read at the unadjusted address before asserting <code>R/W = 0</code> in Cycle 5.
+      </div>
+    </section>
+
+    <!-- SECTION 2: CONDITIONAL BRANCH TIMING -->
+    <section>
+      <h2>2. Relative Conditional Branching (2, 3, or 4 Cycles)</h2>
+      <p>Branch instructions (<code>BNE</code>, <code>BEQ</code>, <code>BCC</code>, <code>BCS</code>, <code>BMI</code>, <code>BPL</code>, <code>BVC</code>, <code>BVS</code>) use a 1-byte <strong>two's-complement signed offset</strong> (<code>-128</code> to <code>+127</code>, i.e., <code>$80</code> to <code>$7F</code>) added to <code>PC</code> <em>after</em> <code>PC</code> has already incremented past the 2-byte branch instruction (<code>PC + 2</code>).</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Branch Outcome</th>
+            <th>Cycles</th>
+            <th>Hardware Pipeline Behaviour</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Not Taken</strong><br />(e.g., <code>BNE</code> when <code>Z = 1</code>)</td>
+            <td><strong>2 Cycles</strong></td>
+            <td>Cycle 1 fetches opcode; Cycle 2 fetches offset while PLA evaluates flag condition. Since false, pipeline aborts immediately and Cycle 3 fetches the next sequential opcode.</td>
+          </tr>
+          <tr>
+            <td><strong>Taken — Same Page</strong><br />(e.g., <code>$0202 + $06 = $0208</code>)</td>
+            <td><strong>3 Cycles</strong></td>
+            <td>Cycle 3 performs a dummy read at <code>$0202</code> while the 8-bit ALU computes <code>PCL + Offset</code> with no page carry/borrow.</td>
+          </tr>
+          <tr>
+            <td><strong>Taken — Page Cross</strong><br />(e.g., <code>$0202 + $F4 (-12) = $01F6</code>)</td>
+            <td><strong>4 Cycles</strong></td>
+            <td>Cycle 3 updates <code>PCL</code> (<code>$F6</code>) and detects a carry/borrow across the 256-byte page boundary. Cycle 4 performs a second dummy read at unadjusted <code>$02F6</code> while the ALU increments/decrements <code>PCH</code> (<code>$02 &rarr; $01</code>).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3: VECTOR FLOWCHART -->
+    <section>
+      <h2>3. Hardware Flowchart: Dynamic Page-Boundary Carry/Borrow Pipeline</h2>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 880 510" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 Part 4 Indexed and Branch Flowchart">
+          <defs>
+            <marker id="fc4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+          </defs>
+
+          <rect x="8" y="8" width="864" height="494" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="24" y="34" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0f2942">FLOWCHART: CONDITIONAL BRANCH &amp; INDEXED PAGE-BOUNDARY PIPELINE</text>
+
+          <!-- Start -->
+          <rect x="275" y="52" width="330" height="46" rx="23" fill="#0f2942" />
+          <text x="440" y="73" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#ffffff">T1–T2: Fetch Opcode &amp; Offset / Base Low</text>
+          <text x="440" y="89" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#bae6fd">Evaluate Branch Condition / Load Index X</text>
+
+          <line x1="440" y1="98" x2="440" y2="128" stroke="#0f2942" stroke-width="2" marker-end="url(#fc4)" />
+
+          <!-- Decision 1: Branch Taken? -->
+          <polygon points="440,130 575,172 440,214 305,172" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="440" y="169" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#92400e">Branch False?</text>
+          <text x="440" y="185" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#78350f">(e.g., BNE with Z=1)</text>
+
+          <!-- Left Exit: 2 Cycles -->
+          <line x1="305" y1="172" x2="175" y2="172" stroke="#0f2942" stroke-width="2" marker-end="url(#fc4)" />
+          <text x="245" y="164" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">YES (2 Cycles)</text>
+
+          <rect x="30" y="144" width="142" height="56" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
+          <text x="101" y="168" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#15803d">Abort Branch</text>
+          <text x="101" y="185" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#166534">Fetch Next PC</text>
+
+          <!-- Down: Add Low Bytes -->
+          <line x1="440" y1="214" x2="440" y2="246" stroke="#0f2942" stroke-width="2" marker-end="url(#fc4)" />
+          <text x="485" y="234" font-family="sans-serif" font-size="11" font-weight="bold" fill="#0369a1">NO / Indexed</text>
+
+          <rect x="280" y="248" width="320" height="54" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="440" y="270" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">T3: 8-Bit ALU Adds Low Byte (BAL+X or PCL+Off)</text>
+          <text x="440" y="288" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#0369a1">Check for 8-bit Carry Out or Negative Borrow</text>
+
+          <line x1="440" y1="302" x2="440" y2="332" stroke="#0f2942" stroke-width="2" marker-end="url(#fc4)" />
+
+          <!-- Decision 2: Page Crossed? -->
+          <polygon points="440,334 575,376 440,418 305,376" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="440" y="373" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#92400e">Page Crossed?</text>
+          <text x="440" y="389" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#78350f">(Carry=1 or Borrow)</text>
+
+          <!-- Left Exit: Same Page -->
+          <line x1="305" y1="376" x2="195" y2="376" stroke="#0f2942" stroke-width="2" marker-end="url(#fc4)" />
+          <text x="252" y="368" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">NO (Fast)</text>
+
+          <rect x="30" y="346" width="162" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
+          <text x="111" y="370" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#15803d">Same Page Done</text>
+          <text x="111" y="388" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#166534">Branch: 3 Cyc | LDA: 4 Cyc</text>
+
+          <!-- Right Exit: Page Penalty -->
+          <line x1="575" y1="376" x2="645" y2="376" stroke="#be123c" stroke-width="2" marker-end="url(#fc4)" />
+          <text x="608" y="368" font-family="sans-serif" font-size="11" font-weight="bold" fill="#be123c">YES (+1 Cyc)</text>
+
+          <rect x="648" y="336" width="205" height="80" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="2" />
+          <text x="750" y="359" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#be123c">Extra Penalty Cycle</text>
+          <text x="750" y="377" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#9f1239">Dummy read unadjusted page;</text>
+          <text x="750" y="394" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#9f1239">ALU fixes BAH/PCH (&plusmn;1)</text>
+
+          <!-- Bottom Note -->
+          <rect x="30" y="438" width="823" height="44" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="440" y="465" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">Timing Loop Design Note: Keep tight delay loops inside a single 256-byte page (e.g., $0200–$02FF) for deterministic 3-cycle branches!</text>
+        </svg>
+        <p class="caption">Figure 1: Decision flowchart illustrating why conditional branches take 2, 3, or 4 cycles and indexed loads take 4 or 5 cycles.</p>
+      </div>
+    </section>
+
+  </main>
+
+</body>
+</html>
