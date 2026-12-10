@@ -1,551 +1,602 @@
+// MOS 6502 Part 5 Simulator Engine — Clean Non-Overlapping Layout & Interactive DIP Switches
 (function () {
-  const SCENARIOS = {
-    reset: {
-      mem: [
-        { addr: "$0100", val: "$XX", desc: "Page 1 Stack Dummy Read 1" },
-        { addr: "$01FF", val: "$XX", desc: "Page 1 Stack Dummy Read 2" },
-        { addr: "$01FE", val: "$XX", desc: "Page 1 Stack Dummy Read 3" },
-        { addr: "$FFFC", val: "$00", desc: "Reset Vector Low Byte (PCL)" },
-        { addr: "$FFFD", val: "$E0", desc: "Reset Vector High Byte (PCH)" },
-        { addr: "$E000", val: "$A2", desc: "Boot Firmware Entry Point" }
-      ],
-      cycles: [
-        {
-          title: "Cycle 1 of 7: /RES Asserted — Internal Reset Initialization",
-          desc: "/RES goes LOW. Internal PLA resets state counters. R/W is forced HIGH (Read) to protect RAM from spurious writes.",
-          regs: { PC: "$00FF", A: "$00", X: "$00", Y: "$00", SP: "$00", IR: "$00", DL: "--", AB: "$00FF", DB: "--" },
-          flags: [0,0,1,0,0,0,0,0],
-          viaB: 0x00,
-          activeMem: "",
-          latchState: "",
-          aluActive: false,
-          paths: [
-            { d: "M 135 200 L 135 280", color: "#0284c7", label: "PC -> AB" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942", label: "AB = $00FF" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 0, csVia: 1, ab: "$00FF", db: "HI-Z" }
-        },
-        {
-          title: "Cycle 2 of 7: Internal Startup & Vector Pointer Setup",
-          desc: "Internal timing logic prepares the Page 1 Stack Pointer ($00) and queues the $FFFC vector sequence while R/W stays HIGH.",
-          regs: { PC: "$0100", A: "$00", X: "$00", Y: "$00", SP: "$00", IR: "$00", DL: "--", AB: "$0100", DB: "--" },
-          flags: [0,0,1,0,0,0,0,0],
-          viaB: 0x00,
-          activeMem: "",
-          latchState: "",
-          aluActive: false,
-          paths: [
-            { d: "M 135 200 L 135 280", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$0100", db: "HI-Z" }
-        },
-        {
-          title: "Cycle 3 of 7: Dummy Stack Read 1 ($0100) & ALU Decrement SP",
-          desc: "CPU performs a dummy read at $0100 (R/W=1 instead of writing PCH). V-notched ALU decrements SP from $00 to $FF.",
-          regs: { PC: "$0100", A: "$00", X: "$00", Y: "$00", SP: "$FF", IR: "$00", DL: "$XX", AB: "$0100", DB: "$XX" },
-          flags: [0,0,1,0,0,0,0,0],
-          viaB: 0x00,
-          activeMem: "$0100",
-          latchState: "DUMMY READ",
-          aluActive: true,
-          paths: [
-            { d: "M 340 265 L 240 265 L 240 315 L 210 315", color: "#d97706" },
-            { d: "M 340 250 L 340 62 L 510 62 L 510 140", color: "#d97706" },
-            { d: "M 560 285 L 560 325 L 420 325 L 420 70 L 365 70 L 365 235", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$0100", db: "$XX" }
-        },
-        {
-          title: "Cycle 4 of 7: Dummy Stack Read 2 ($01FF) & ALU Decrement SP",
-          desc: "Second dummy stack read at $01FF (R/W=1). V-notched ALU decrements SP from $FF to $FE.",
-          regs: { PC: "$0100", A: "$00", X: "$00", Y: "$00", SP: "$FE", IR: "$00", DL: "$XX", AB: "$01FF", DB: "$XX" },
-          flags: [0,0,1,0,0,0,0,0],
-          viaB: 0x00,
-          activeMem: "$01FF",
-          latchState: "DUMMY READ",
-          aluActive: true,
-          paths: [
-            { d: "M 340 265 L 240 265 L 240 315 L 210 315", color: "#d97706" },
-            { d: "M 340 250 L 340 62 L 510 62 L 510 140", color: "#d97706" },
-            { d: "M 560 285 L 560 325 L 420 325 L 420 70 L 365 70 L 365 235", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$01FF", db: "$XX" }
-        },
-        {
-          title: "Cycle 5 of 7: Dummy Stack Read 3 ($01FE), SP=$FD & Set I=1",
-          desc: "Third dummy stack read at $01FE. SP settles at $FD and Interrupt Disable flag (I) is forced to 1.",
-          regs: { PC: "$0100", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$00", DL: "$XX", AB: "$01FE", DB: "$XX" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$01FE",
-          latchState: "DUMMY READ",
-          aluActive: true,
-          paths: [
-            { d: "M 340 265 L 240 265 L 240 315 L 210 315", color: "#d97706" },
-            { d: "M 560 285 L 560 325 L 420 325 L 420 70 L 365 70 L 365 235", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$01FE", db: "$XX" }
-        },
-        {
-          title: "Cycle 6 of 7: Fetch Reset Vector Low Byte from $FFFC",
-          desc: "Address Bus drives $FFFC. ROM outputs $00 onto DB0–DB7, which latches into DB Latch (DL) at falling Phi 2.",
-          regs: { PC: "$0100", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$00", DL: "$00", AB: "$FFFC", DB: "$00" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$FFFC",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$FFFC", db: "$00" }
-        },
-        {
-          title: "Cycle 7 of 7: Fetch Vector High ($FFFD) & Load PC = $E000",
-          desc: "DL ($00) transfers via orthogonal IDB lane to PCL while $FFFD ($E0) loads into PCH. PC is now $E000 ready for cold boot.",
-          regs: { PC: "$E000", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$00", DL: "$E0", AB: "$FFFD", DB: "$E0" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$FFFD",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 740 285 L 740 78 L 165 78 L 165 130", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$FFFD", db: "$E0" }
-        }
-      ]
-    },
-    io_read: {
-      mem: [
-        { addr: "$E000", val: "$AD", desc: "Opcode: LDA Absolute ($AD)" },
-        { addr: "$E001", val: "$01", desc: "Target Address Low Byte (ADL)" },
-        { addr: "$E002", val: "$80", desc: "Target Address High Byte (ADH)" },
-        { addr: "$8001", val: "$A5", desc: "6522 VIA Port A Switches (10100101b)" }
-      ],
-      cycles: [
-        {
-          title: "Cycle 1 of 4: Fetch Opcode $AD (LDA Absolute) from $E000",
-          desc: "SYNC goes HIGH. PC ($E000) is placed on AB0–AB15. Opcode $AD is read into DB Latch and routed to Instruction Register (IR).",
-          regs: { PC: "$E001", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$AD", DL: "$AD", AB: "$E000", DB: "$AD" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$E000",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 135 200 L 135 280", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" },
-            { d: "M 740 285 L 740 86 L 680 86 L 680 130", color: "#0284c7" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 1, rw: 1, res: 1, csVia: 1, ab: "$E000", db: "$AD" }
-        },
-        {
-          title: "Cycle 2 of 4: Fetch Address Low Byte (ADL = $01) from $E001",
-          desc: "Decoder identifies 3-byte Absolute instruction. Low byte $01 is read from $E001 into DB Latch; PC increments to $E002.",
-          regs: { PC: "$E002", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$AD", DL: "$01", AB: "$E001", DB: "$01" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$E001",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 135 200 L 135 280", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E001", db: "$01" }
-        },
-        {
-          title: "Cycle 3 of 4: Fetch Address High Byte (ADH = $80) from $E002",
-          desc: "High byte $80 is fetched from $E002 while latched $01 moves to ABL. PC increments to $E003.",
-          regs: { PC: "$E003", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$AD", DL: "$80", AB: "$E002", DB: "$80" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$E002",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 740 285 L 740 62 L 220 62 L 220 315 L 210 315", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E002", db: "$80" }
-        },
-        {
-          title: "Cycle 4 of 4: Decode $8001 (/CS_VIA=0) & Latch $A5 into A",
-          desc: "A15=1 asserts /CS_VIA LOW. 6522 VIA places switch byte $A5 onto DB0–DB7; DB Latch transfers $A5 to Accumulator (A) and sets N=1.",
-          regs: { PC: "$E003", A: "$A5", X: "$00", Y: "$00", SP: "$FD", IR: "$AD", DL: "$A5", AB: "$8001", DB: "$A5" },
-          flags: [1,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$8001",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 135 350 L 135 420 L 820 420 L 820 385", color: "#0f2942" },
-            { d: "M 850 385 L 850 432 L 780 432 L 780 350", color: "#be123c" },
-            { d: "M 740 285 L 740 70 L 340 70 L 340 130", color: "#0284c7" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 0, ab: "$8001", db: "$A5" }
-        }
-      ]
-    },
-    io_write: {
-      mem: [
-        { addr: "$E003", val: "$8D", desc: "Opcode: STA Absolute ($8D)" },
-        { addr: "$E004", val: "$00", desc: "Target Address Low Byte (ADL)" },
-        { addr: "$E005", val: "$80", desc: "Target Address High Byte (ADH)" },
-        { addr: "$8000", val: "$55", desc: "6522 VIA Port B Output LEDs (01010101b)" }
-      ],
-      cycles: [
-        {
-          title: "Cycle 1 of 4: Fetch Opcode $8D (STA Absolute) from $E003",
-          desc: "SYNC goes HIGH. PC ($E003) is driven onto AB0–AB15. Opcode $8D is latched into DB Latch and routed to Instruction Register (IR).",
-          regs: { PC: "$E004", A: "$55", X: "$00", Y: "$00", SP: "$FD", IR: "$8D", DL: "$8D", AB: "$E003", DB: "$8D" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$E003",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 135 200 L 135 280", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" },
-            { d: "M 740 285 L 740 86 L 680 86 L 680 130", color: "#0284c7" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 1, rw: 1, res: 1, csVia: 1, ab: "$E003", db: "$8D" }
-        },
-        {
-          title: "Cycle 2 of 4: Fetch Address Low Byte (ADL = $00) from $E004",
-          desc: "Low byte $00 is fetched from $E004 into DB Latch; PC increments to $E005.",
-          regs: { PC: "$E005", A: "$55", X: "$00", Y: "$00", SP: "$FD", IR: "$8D", DL: "$00", AB: "$E004", DB: "$00" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$E004",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 135 200 L 135 280", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E004", db: "$00" }
-        },
-        {
-          title: "Cycle 3 of 4: Fetch Address High Byte (ADH = $80) from $E005",
-          desc: "High byte $80 is fetched from $E005 while latched $00 moves into ABL. PC increments to $E006.",
-          regs: { PC: "$E006", A: "$55", X: "$00", Y: "$00", SP: "$FD", IR: "$8D", DL: "$80", AB: "$E005", DB: "$80" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x00,
-          activeMem: "$E005",
-          latchState: "LATCHING IN",
-          aluActive: false,
-          paths: [
-            { d: "M 740 285 L 740 62 L 220 62 L 220 315 L 210 315", color: "#0284c7" },
-            { d: "M 135 350 L 135 420 L 260 420", color: "#0f2942" },
-            { d: "M 640 420 L 780 420 L 780 350", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E005", db: "$80" }
-        },
-        {
-          title: "Cycle 4 of 4: Assert R/W=0, /CS_VIA=0 & Drive $55 to VIA LEDs",
-          desc: "Address Bus outputs $8000 (/CS_VIA=0) and R/W drops LOW (Write). Accumulator ($55) routes through DOR onto DB0–DB7, lighting alternating VIA Port B LEDs!",
-          regs: { PC: "$E006", A: "$55", X: "$00", Y: "$00", SP: "$FD", IR: "$8D", DL: "$55", AB: "$8000", DB: "$55" },
-          flags: [0,0,1,0,0,1,0,0],
-          viaB: 0x55,
-          activeMem: "$8000",
-          latchState: "DRIVING OUT",
-          aluActive: false,
-          paths: [
-            { d: "M 135 350 L 135 420 L 820 420 L 820 385", color: "#0f2942" },
-            { d: "M 340 130 L 340 70 L 740 70 L 740 285", color: "#0284c7" },
-            { d: "M 780 350 L 780 432 L 850 432 L 850 385", color: "#be123c" }
-          ],
-          la: { phi1: 1, phi2: 1, sync: 0, rw: 0, res: 1, csVia: 0, ab: "$8000", db: "$55" }
-        }
-      ]
-    }
-  };
-
-  let currentKey = "reset";
-  let stepIndex = 0;
+  let switchByte = 0x55; // Default 01010101b (alternating LED pattern)
+  let currentScenario = "res";
+  let currentStep = 0;
   let timer = null;
 
-  const sel = document.getElementById("scenarioSelect");
-  const btnPrev = document.getElementById("btnPrev");
-  const btnNext = document.getElementById("btnNext");
-  const btnAuto = document.getElementById("btnAuto");
-  const btnReset = document.getElementById("btnReset");
+  function hex2(val) {
+    return "$" + (val & 0xff).toString(16).toUpperCase().padStart(2, "0");
+  }
+  function bin8(val) {
+    return (val & 0xff).toString(2).padStart(8, "0") + "b";
+  }
 
-  function renderArchSVG(step) {
-    const r = step.regs;
-    const aluStroke = step.aluActive ? "#d97706" : "#64748b";
-    const aluFill = step.aluActive ? "#fef3c7" : "#f8fafc";
-    const dlStroke = step.latchState ? "#be123c" : "#64748b";
-    const dlFill = step.latchState ? "#ffe4e6" : "#f8fafc";
+  function buildScenarios(swVal) {
+    const swHex = hex2(swVal);
+    const swBin = bin8(swVal);
+    const nFlag = (swVal & 0x80) ? 1 : 0;
+    const zFlag = (swVal & 0xff) === 0 ? 1 : 0;
 
-    const animPaths = step.paths
-      .map(
-        (p) =>
-          `<path d="${p.d}" fill="none" stroke="${p.color}" stroke-width="3.5" stroke-dasharray="8,5" marker-end="url(#arr)">
-             <animate attributeName="stroke-dashoffset" from="26" to="0" dur="0.75s" repeatCount="indefinite" />
-           </path>`
-      )
-      .join("");
+    return {
+      res: {
+        name: "/RES Cold-Boot Reset (7 Cycles)",
+        steps: [
+          {
+            title: "Cycle 1 of 7: /RES Asserted LOW — Internal State Machine Reset",
+            desc: "/RES goes LOW (0). The 6502 aborts current execution, drives R/W HIGH (1) to protect RAM, and initializes internal control latches.",
+            regs: { PC: "$00FF", A: "$00", X: "$00", Y: "$00", SP: "$00", IR: "$00 (BRK/RES)", DL: "—" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 0, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pla"],
+            latchState: "",
+            paths: [],
+            memHighlight: null,
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 0, csVia: 1, ab: "$00FF", db: "$XX" }
+          },
+          {
+            title: "Cycle 2 of 7: /RES Released HIGH — Internal Startup Cycle",
+            desc: "/RES returns HIGH (1). The PLA begins the 7-cycle reset sequence while keeping R/W = 1 (Read).",
+            regs: { PC: "$00FF", A: "$00", X: "$00", Y: "$00", SP: "$00", IR: "$00 (RES)", DL: "—" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 0, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pla", "pc"],
+            latchState: "",
+            paths: [],
+            memHighlight: null,
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$00FF", db: "$XX" }
+          },
+          {
+            title: "Cycle 3 of 7: Dummy Stack Cycle 1 ($0100) — SP Decrements via V-Notched ALU",
+            desc: "6502 reuses its interrupt state machine: places $0100 on AB0–15 with R/W = 1 (suppressing writes so RAM is untouched) while the V-notched ALU computes SP - 1 ($00 -> $FF).",
+            regs: { PC: "$00FF", A: "$00", X: "$00", Y: "$00", SP: "$FF", IR: "$00 (RES)", DL: "—" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 0, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["sp", "alu", "abuf"],
+            latchState: "",
+            paths: [
+              { d: "M 320 232 L 320 82 L 485 82 L 485 118", color: "#d97706" },
+              { d: "M 270 254 L 135 254 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" }
+            ],
+            memHighlight: null,
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$0100", db: "$XX" }
+          },
+          {
+            title: "Cycle 4 of 7: Dummy Stack Cycle 2 ($01FF) — SP Decrements ($FF -> $FE)",
+            desc: "Second dummy read at $01FF (R/W = 1). V-notched ALU decrements Stack Pointer from $FF to $FE.",
+            regs: { PC: "$00FF", A: "$00", X: "$00", Y: "$00", SP: "$FE", IR: "$00 (RES)", DL: "—" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 0, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["sp", "alu", "abuf"],
+            latchState: "",
+            paths: [
+              { d: "M 320 232 L 320 82 L 485 82 L 485 118", color: "#d97706" },
+              { d: "M 270 254 L 135 254 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" }
+            ],
+            memHighlight: null,
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$01FF", db: "$XX" }
+          },
+          {
+            title: "Cycle 5 of 7: Dummy Stack Cycle 3 ($01FE) — SP = $FD & Interrupt Disable I = 1",
+            desc: "Third dummy read at $01FE (R/W = 1). SP settles at $FD and the CPU sets Interrupt Disable (I = 1) so boot code runs uninterrupted.",
+            regs: { PC: "$00FF", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$00 (RES)", DL: "—" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 1, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["sp", "alu", "abuf", "p"],
+            latchState: "",
+            paths: [
+              { d: "M 320 232 L 320 82 L 485 82 L 485 118", color: "#d97706" },
+              { d: "M 270 254 L 135 254 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" }
+            ],
+            memHighlight: null,
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$01FE", db: "$XX" }
+          },
+          {
+            title: "Cycle 6 of 7: Fetch Reset Vector Low Byte ($FFFC -> PCL = $00)",
+            desc: "CPU places $FFFC on AB0–15 (74LS138 asserts /CS_ROM). ROM drives $00 onto DB0–7; DB Latch captures $00 and routes it to PCL.",
+            regs: { PC: "$0000", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$00 (RES)", DL: "$00" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 1, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["abuf", "dl", "pc"],
+            latchState: "LATCHING $00",
+            paths: [
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 66 L 172 66 L 172 118", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$FFFC", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$FFFC", db: "$00" }
+          },
+          {
+            title: "Cycle 7 of 7: Fetch Reset Vector High Byte ($FFFD -> PCH = $E0) — Boot Ready!",
+            desc: "CPU reads $FFFD from ROM ($E0) via DB Latch into PCH. Program Counter is now $E000, ready to fetch the first boot instruction on the next cycle.",
+            regs: { PC: "$E000", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$00 (RES)", DL: "$E0" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 1, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["abuf", "dl", "pc"],
+            latchState: "LATCHING $E0",
+            paths: [
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 66 L 98 66 L 98 118", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$FFFD", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$FFFD", db: "$E0" }
+          }
+        ]
+      },
 
-    document.getElementById("archContainer").innerHTML = `
-      <svg viewBox="0 0 920 460" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+      lda: {
+        name: "LDA $8001 (Read DIP Switches, 4 Cycles)",
+        steps: [
+          {
+            title: "Cycle 1 of 4: Fetch Opcode $AD (LDA Absolute) from $E000 (SYNC = 1)",
+            desc: "PC ($E000) is driven onto AB0–15. ROM returns opcode $AD via DB Latch into the Instruction Register (IR). PC increments to $E001.",
+            regs: { PC: "$E001", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$AD (LDA abs)", DL: "$AD" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 1, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pc", "abuf", "dl", "ir", "pla"],
+            latchState: "LATCHING $AD",
+            paths: [
+              { d: "M 135 200 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 66 L 690 118", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$E000", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 1, rw: 1, res: 1, csVia: 1, ab: "$E000", db: "$AD" }
+          },
+          {
+            title: "Cycle 2 of 4: Fetch Address Low Byte ADL ($01) from $E001",
+            desc: "PC ($E001) reads low address byte $01 from ROM into DB Latch / ABL buffer. PC increments to $E002.",
+            regs: { PC: "$E002", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$AD (LDA abs)", DL: "$01" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 1, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pc", "abuf", "dl"],
+            latchState: "LATCHING $01",
+            paths: [
+              { d: "M 135 200 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 74 L 180 74 L 180 275", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$E001", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E001", db: "$01" }
+          },
+          {
+            title: "Cycle 3 of 4: Fetch Address High Byte ADH ($80) from $E002",
+            desc: "PC ($E002) reads high address byte $80 from ROM into DB Latch / ABH buffer. PC increments to $E003.",
+            regs: { PC: "$E003", A: "$00", X: "$00", Y: "$00", SP: "$FD", IR: "$AD (LDA abs)", DL: "$80" },
+            flags: { N: 0, V: 0, U: 1, B: 0, D: 0, I: 1, Z: 0, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pc", "abuf", "dl"],
+            latchState: "LATCHING $80",
+            paths: [
+              { d: "M 135 200 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 74 L 90 74 L 90 275", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$E002", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E002", db: "$80" }
+          },
+          {
+            title: `Cycle 4 of 4: Assert /CS_VIA=0 & Read DIP Switches (${swHex}) from $8001 into A`,
+            desc: `Address $8001 (A15:A13=100) asserts /CS_VIA LOW during Phi-2. The 6522 VIA drives DIP switch byte ${swHex} (${swBin}) onto DB0–7, latching into DB Latch and loading Accumulator A (N=${nFlag}, Z=${zFlag}).`,
+            regs: { PC: "$E003", A: swHex, X: "$00", Y: "$00", SP: "$FD", IR: "$AD (LDA abs)", DL: swHex },
+            flags: { N: nFlag, V: 0, U: 1, B: 0, D: 0, I: 1, Z: zFlag, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["abuf", "via", "dl", "acc", "p"],
+            latchState: `LATCHING ${swHex}`,
+            paths: [
+              { d: "M 135 347 L 135 416 L 810 416 L 810 347", color: "#0f2942" },
+              { d: "M 775 347 L 775 385 L 690 385 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 66 L 347 66 L 347 118", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$8001", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 0, ab: "$8001", db: swHex }
+          }
+        ]
+      },
+
+      sta: {
+        name: "STA $8000 (Write DIP Pattern to LEDs, 4 Cycles)",
+        steps: [
+          {
+            title: "Cycle 1 of 4: Fetch Opcode $8D (STA Absolute) from $E003 (SYNC = 1)",
+            desc: `Accumulator A holds ${swHex} (from your DIP switches). PC ($E003) fetches opcode $8D into IR. PC increments to $E004.`,
+            regs: { PC: "$E004", A: swHex, X: "$00", Y: "$00", SP: "$FD", IR: "$8D (STA abs)", DL: "$8D" },
+            flags: { N: nFlag, V: 0, U: 1, B: 0, D: 0, I: 1, Z: zFlag, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pc", "abuf", "dl", "ir", "pla"],
+            latchState: "LATCHING $8D",
+            paths: [
+              { d: "M 135 200 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 66 L 690 118", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$E003", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 1, rw: 1, res: 1, csVia: 1, ab: "$E003", db: "$8D" }
+          },
+          {
+            title: "Cycle 2 of 4: Fetch Address Low Byte ADL ($00) from $E004",
+            desc: "PC ($E004) reads low address byte $00 from ROM into DB Latch / ABL buffer. PC increments to $E005.",
+            regs: { PC: "$E005", A: swHex, X: "$00", Y: "$00", SP: "$FD", IR: "$8D (STA abs)", DL: "$00" },
+            flags: { N: nFlag, V: 0, U: 1, B: 0, D: 0, I: 1, Z: zFlag, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pc", "abuf", "dl"],
+            latchState: "LATCHING $00",
+            paths: [
+              { d: "M 135 200 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 74 L 180 74 L 180 275", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$E004", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E004", db: "$00" }
+          },
+          {
+            title: "Cycle 3 of 4: Fetch Address High Byte ADH ($80) from $E005",
+            desc: "PC ($E005) reads high address byte $80 from ROM into DB Latch / ABH buffer. PC increments to $E006.",
+            regs: { PC: "$E006", A: swHex, X: "$00", Y: "$00", SP: "$FD", IR: "$8D (STA abs)", DL: "$80" },
+            flags: { N: nFlag, V: 0, U: 1, B: 0, D: 0, I: 1, Z: zFlag, C: 0 },
+            leds: 0x00,
+            activeBlocks: ["pc", "abuf", "dl"],
+            latchState: "LATCHING $80",
+            paths: [
+              { d: "M 135 200 L 135 275", color: "#0f2942" },
+              { d: "M 135 347 L 135 416 L 395 416", color: "#0f2942" },
+              { d: "M 465 416 L 690 416 L 690 347", color: "#be123c" },
+              { d: "M 690 280 L 690 74 L 90 74 L 90 275", color: "#0284c7" }
+            ],
+            memHighlight: { addr: "$E005", mode: "read" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 1, res: 1, csVia: 1, ab: "$E005", db: "$80" }
+          },
+          {
+            title: `Cycle 4 of 4: Write ${swHex} to $8000 (R/W = 0, /CS_VIA = 0) — Latch Port B LEDs!`,
+            desc: `Address $8000 asserts /CS_VIA LOW with R/W = 0 (Write). Accumulator A (${swHex}) routes through DB Latch onto DB0–7 and latches into 6522 VIA Output Register B on falling Phi-2, updating LEDs PB7–PB0!`,
+            regs: { PC: "$E006", A: swHex, X: "$00", Y: "$00", SP: "$FD", IR: "$8D (STA abs)", DL: swHex },
+            flags: { N: nFlag, V: 0, U: 1, B: 0, D: 0, I: 1, Z: zFlag, C: 0 },
+            leds: swVal,
+            activeBlocks: ["abuf", "acc", "dl", "via"],
+            latchState: `DRIVING ${swHex}`,
+            paths: [
+              { d: "M 135 347 L 135 416 L 810 416 L 810 347", color: "#0f2942" },
+              { d: "M 347 118 L 347 66 L 690 66 L 690 280", color: "#0284c7" },
+              { d: "M 690 347 L 690 385 L 775 385 L 775 347", color: "#be123c" }
+            ],
+            memHighlight: { addr: "$8000", mode: "write" },
+            la: { phi1: 1, phi2: 1, sync: 0, rw: 0, res: 1, csVia: 0, ab: "$8000", db: swHex }
+          }
+        ]
+      }
+    };
+  }
+
+  function renderSwitches() {
+    const row = document.getElementById("dipRow");
+    let html = "";
+    for (let bit = 7; bit >= 0; bit--) {
+      const isOn = ((switchByte >> bit) & 1) === 1;
+      html += `
+        <div class="dip-switch ${isOn ? "on" : ""}" data-bit="${bit}" title="Toggle SW${bit}">
+          <div class="dip-knob"></div>
+          <div class="dip-bit">${isOn ? "1" : "0"}</div>
+          <div class="dip-lbl">SW${bit}</div>
+        </div>`;
+    }
+    row.innerHTML = html;
+    document.getElementById("dipHexBadge").textContent = `${hex2(switchByte)} (${bin8(switchByte)})`;
+
+    row.querySelectorAll(".dip-switch").forEach((el) => {
+      el.addEventListener("click", () => {
+        const b = parseInt(el.dataset.bit, 10);
+        switchByte ^= (1 << b);
+        renderSwitches();
+        render();
+      });
+    });
+  }
+
+  function renderSvg(step) {
+    const isAct = (id) => step.activeBlocks.includes(id);
+    const strokeOf = (id, defColor) => (isAct(id) ? "#0284c7" : defColor);
+    const fillOf = (id, defFill, actFill) => (isAct(id) ? actFill : defFill);
+
+    const animatedPaths = step.paths.map((p) => `
+      <path d="${p.d}" fill="none" stroke="${p.color}" stroke-width="3.2" class="bus-flow" marker-end="url(#arrFlow)" />
+    `).join("");
+
+    const latchBadge = step.latchState
+      ? `<rect x="645" y="331" width="90" height="14" rx="3" fill="#be123c" />
+         <text x="690" y="341" font-family="monospace" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#ffffff">${step.latchState}</text>`
+      : "";
+
+    document.getElementById("svgContainer").innerHTML = `
+      <svg viewBox="0 0 880 450" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+          <marker id="arrFlow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
           </marker>
         </defs>
-        <rect x="6" y="6" width="908" height="448" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
-        <text x="20" y="30" font-family="sans-serif" font-size="13" font-weight="bold" fill="#0f2942">MOS 6502 ORTHOGONAL DATA PATH &amp; 6522 VIA INTERFACE</text>
 
-        <!-- Static Parallel Internal Data Bus Lanes (y=62, 70, 78, 86) -->
-        <line x1="60" y1="62" x2="760" y2="62" stroke="#e2e8f0" stroke-width="2" />
-        <line x1="60" y1="70" x2="760" y2="70" stroke="#e2e8f0" stroke-width="2" />
-        <line x1="60" y1="78" x2="760" y2="78" stroke="#e2e8f0" stroke-width="2" />
-        <line x1="60" y1="86" x2="760" y2="86" stroke="#e2e8f0" stroke-width="2" />
-        <text x="410" y="52" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#0284c7">INTERNAL 8-BIT DATA BUS (4 PARALLEL ORTHOGONAL LANES)</text>
+        <!-- Outer Frame -->
+        <rect x="4" y="4" width="872" height="442" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
 
-        <!-- Program Counter -->
-        <rect x="60" y="130" width="150" height="70" rx="6" fill="#f8fafc" stroke="#0f2942" stroke-width="2" />
-        <text x="135" y="154" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Program Counter</text>
-        <text x="135" y="182" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle" fill="#0284c7">PC = ${r.PC}</text>
+        <!-- Horizontal Orthogonal Bus Corridors -->
+        <rect x="40" y="58" width="700" height="28" rx="4" fill="#e0f2fe" stroke="#bae6fd" />
+        <text x="46" y="52" font-family="sans-serif" font-size="10.5" font-weight="bold" fill="#0284c7">INTERNAL 8-BIT DATA BUS (IDB — PARALLEL MANHATTAN LANES)</text>
 
-        <!-- Address Buffer -->
-        <rect x="60" y="280" width="150" height="70" rx="6" fill="#f8fafc" stroke="#0f2942" stroke-width="2" />
-        <text x="135" y="304" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Address Buffer</text>
-        <text x="135" y="330" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle" fill="#0f2942">ABH:ABL = ${r.AB}</text>
+        <rect x="40" y="406" width="800" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" />
+        <text x="230" y="440" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#0f2942">EXTERNAL 16-BIT ADDRESS BUS (AB0–AB15)</text>
+        <text x="640" y="440" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#be123c">EXTERNAL 8-BIT DATA BUS (DB0–DB7)</text>
 
-        <!-- Registers A, X, Y, SP -->
-        <rect x="275" y="130" width="130" height="150" rx="6" fill="#f8fafc" stroke="#0f2942" stroke-width="2" />
-        <text x="340" y="152" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Registers</text>
-        <text x="340" y="178" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#1e293b">A  = ${r.A}</text>
-        <text x="340" y="202" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#1e293b">X  = ${r.X} | Y = ${r.Y}</text>
-        <rect x="285" y="232" width="110" height="38" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
-        <text x="340" y="255" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#92400e">SP = ${r.SP}</text>
+        <!-- Static Orthogonal Connections -->
+        <line x1="135" y1="86" x2="135" y2="118" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="135" y1="200" x2="135" y2="275" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="135" y1="347" x2="135" y2="406" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="347" y1="86" x2="347" y2="118" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="518" y1="86" x2="518" y2="118" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="690" y1="86" x2="690" y2="118" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="690" y1="347" x2="690" y2="406" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="792" y1="347" x2="792" y2="406" stroke="#94a3b8" stroke-width="1.5" />
 
-        <!-- Classic V-Notched ALU -->
-        <polygon points="480,140 538,140 555,172 572,140 630,140 602,285 508,285" fill="${aluFill}" stroke="${aluStroke}" stroke-width="2.5" />
-        <text x="555" y="218" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#92400e">8-BIT ALU</text>
-        <text x="555" y="236" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#78350f">${step.aluActive ? "SP - 1 ACTIVE" : "IDLE"}</text>
+        <!-- Column 1: Program Counter & Address Buffers -->
+        <rect x="55" y="118" width="160" height="82" rx="6" fill="${fillOf("pc", "#ffffff", "#e0f2fe")}" stroke="${strokeOf("pc", "#0f2942")}" stroke-width="2" />
+        <text x="135" y="138" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">Program Counter</text>
+        <text x="135" y="162" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle" fill="#0284c7">${step.regs.PC}</text>
+        <text x="135" y="182" font-family="monospace" font-size="10" text-anchor="middle" fill="#475569">PCH | PCL</text>
 
-        <!-- Instruction Register -->
-        <rect x="655" y="130" width="120" height="65" rx="6" fill="#f8fafc" stroke="#0f2942" stroke-width="2" />
-        <text x="715" y="154" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">IR / Decode</text>
-        <text x="715" y="178" font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle" fill="#0369a1">IR = ${r.IR}</text>
+        <rect x="55" y="275" width="160" height="72" rx="6" fill="${fillOf("abuf", "#ffffff", "#e0f2fe")}" stroke="${strokeOf("abuf", "#0f2942")}" stroke-width="2" />
+        <text x="135" y="297" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">Address Buffer</text>
+        <text x="135" y="318" font-family="monospace" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#0f2942">${step.la.ab}</text>
+        <text x="135" y="335" font-family="sans-serif" font-size="9.5" text-anchor="middle" fill="#64748b">ABH : ABL</text>
 
-        <!-- DB Latch / DOR (Separate Box — No Paths Pass Through) -->
-        <rect x="705" y="285" width="145" height="65" rx="6" fill="${dlFill}" stroke="${dlStroke}" stroke-width="2.5" />
-        <text x="777" y="308" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#be123c">DB Latch (DL/DOR)</text>
-        <text x="777" y="328" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#1e293b">Val: ${r.DL}</text>
-        <text x="777" y="343" font-family="sans-serif" font-size="9" font-weight="bold" text-anchor="middle" fill="#be123c">${step.latchState}</text>
+        <!-- Column 2: Register File -->
+        <rect x="255" y="118" width="185" height="229" rx="6" fill="#ffffff" stroke="#0f2942" stroke-width="2" />
+        <text x="347" y="138" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">8-Bit Registers</text>
 
-        <!-- 6522 VIA Peripheral Box -->
-        <rect x="800" y="285" width="100" height="100" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
-        <text x="850" y="312" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#15803d">6522 VIA</text>
-        <text x="850" y="332" font-family="monospace" font-size="11" text-anchor="middle" fill="#166534">$8000–$800F</text>
-        <text x="850" y="352" font-family="monospace" font-size="10" font-weight="bold" text-anchor="middle" fill="${step.la.csVia === 0 ? "#dc2626" : "#64748b"}">/CS_VIA = ${step.la.csVia}</text>
+        <rect x="270" y="148" width="155" height="34" rx="4" fill="${fillOf("acc", "#f1f5f9", "#dcfce7")}" stroke="${strokeOf("acc", "#94a3b8")}" stroke-width="1.5" />
+        <text x="347" y="169" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Acc (A): ${step.regs.A}</text>
 
-        <!-- Static External Buses -->
-        <line x1="135" y1="420" x2="820" y2="420" stroke="#cbd5e1" stroke-width="3" />
-        <text x="410" y="413" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#0f2942">EXTERNAL ADDRESS BUS (AB0–AB15): ${r.AB}</text>
+        <rect x="270" y="190" width="155" height="30" rx="4" fill="#f1f5f9" stroke="#94a3b8" />
+        <text x="347" y="209" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#334155">X: ${step.regs.X} | Y: ${step.regs.Y}</text>
 
-        <line x1="640" y1="432" x2="850" y2="432" stroke="#fecdd3" stroke-width="3" />
-        <text x="745" y="447" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#be123c">EXTERNAL DATA BUS (DB0–DB7): ${r.DB}</text>
+        <rect x="270" y="228" width="155" height="44" rx="4" fill="${fillOf("sp", "#fef3c7", "#fde68a")}" stroke="#d97706" stroke-width="1.5" />
+        <text x="347" y="247" font-family="monospace" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#92400e">SP: ${step.regs.SP}</text>
+        <text x="347" y="263" font-family="monospace" font-size="9.5" text-anchor="middle" fill="#92400e">Stack: $01${step.regs.SP.replace("$", "")}</text>
 
-        <!-- Animated Orthogonal Data Paths -->
-        ${animPaths}
+        <rect x="270" y="280" width="155" height="54" rx="4" fill="${fillOf("p", "#f1f5f9", "#fee2e2")}" stroke="#94a3b8" />
+        <text x="347" y="298" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#0f2942">Status Reg (P)</text>
+        <text x="347" y="315" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#be123c">${step.flags.N}${step.flags.V}1${step.flags.B}${step.flags.D}${step.flags.I}${step.flags.Z}${step.flags.C}</text>
+        <text x="347" y="328" font-family="monospace" font-size="9.5" text-anchor="middle" fill="#475569">N V - B D I Z C</text>
+
+        <!-- Column 3: Classic V-Notched Datasheet ALU -->
+        <polygon points="458,118 504,118 518,144 532,118 578,118 558,215 478,215"
+                 fill="${fillOf("alu", "#fef3c7", "#fde047")}" stroke="#b45309" stroke-width="2.5" />
+        <text x="518" y="170" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#92400e">V-ALU</text>
+        <text x="518" y="186" font-family="sans-serif" font-size="9.5" text-anchor="middle" fill="#78350f">A / B Inputs</text>
+
+        <!-- Control / PLA Box below ALU -->
+        <rect x="458" y="245" width="120" height="102" rx="6" fill="${fillOf("pla", "#e0f2fe", "#bae6fd")}" stroke="#0284c7" stroke-width="1.8" />
+        <text x="518" y="268" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">Decode PLA</text>
+        <text x="518" y="288" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#be123c">R/W = ${step.la.rw}</text>
+        <text x="518" y="306" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#0369a1">SYNC = ${step.la.sync}</text>
+        <text x="518" y="324" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="${step.la.csVia === 0 ? "#15803d" : "#475569"}">/CS_VIA = ${step.la.csVia}</text>
+
+        <!-- Column 4: IR & DB Latch (Strictly Left of x=740, Zero Overlap!) -->
+        <rect x="615" y="118" width="120" height="68" rx="6" fill="${fillOf("ir", "#ffffff", "#e0f2fe")}" stroke="${strokeOf("ir", "#0f2942")}" stroke-width="2" />
+        <text x="675" y="139" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">Instr Reg (IR)</text>
+        <text x="675" y="162" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#0284c7">${step.regs.IR}</text>
+
+        <rect x="615" y="280" width="120" height="67" rx="6" fill="${fillOf("dl", "#ffe4e6", "#fecdd3")}" stroke="#be123c" stroke-width="2" />
+        <text x="675" y="301" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#be123c">DB Latch (DL)</text>
+        <text x="675" y="321" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#881337">${step.regs.DL}</text>
+        ${latchBadge}
+
+        <!-- Column 5: External 6522 VIA Block (Dedicated Right Corridor x=748..862 — Completely Separate!) -->
+        <rect x="748" y="185" width="114" height="162" rx="6" fill="${fillOf("via", "#f1f5f9", "#dcfce7")}" stroke="${isAct("via") ? "#15803d" : "#475569"}" stroke-width="2.2" />
+        <text x="805" y="207" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">6522 VIA</text>
+        <text x="805" y="223" font-family="monospace" font-size="9.5" text-anchor="middle" fill="#475569">$8000–$800F</text>
+        <rect x="756" y="234" width="98" height="44" rx="4" fill="#ffffff" stroke="#94a3b8" />
+        <text x="805" y="251" font-family="sans-serif" font-size="9.5" font-weight="bold" text-anchor="middle" fill="#0369a1">Port A ($8001)</text>
+        <text x="805" y="268" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">SW: ${hex2(switchByte)}</text>
+
+        <rect x="756" y="286" width="98" height="48" rx="4" fill="#ffffff" stroke="#94a3b8" />
+        <text x="805" y="303" font-family="sans-serif" font-size="9.5" font-weight="bold" text-anchor="middle" fill="#15803d">Port B ($8000)</text>
+        <text x="805" y="321" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#15803d">LED: ${hex2(step.leds)}</text>
+
+        <!-- Animated Manhattan Data-Flow Traces -->
+        ${animatedPaths}
       </svg>
     `;
   }
 
-  function renderLogicAnalyzer(cycles, activeIdx) {
-    const colW = 105;
-    const startX = 110;
-    const totalW = startX + cycles.length * colW + 20;
-
-    const channels = [
-      { key: "phi1", name: "PHI 1", color: "#38bdf8", isClock: true, phase: 1 },
-      { key: "phi2", name: "PHI 2", color: "#22d3ee", isClock: true, phase: 2 },
-      { key: "sync", name: "SYNC", color: "#a78bfa" },
-      { key: "rw", name: "R/W", color: "#4ade80" },
-      { key: "res", name: "/RES", color: "#f87171" },
-      { key: "csVia", name: "/CS_VIA", color: "#fbbf24" }
+  function renderLogicAnalyzer(steps, activeIdx) {
+    const signals = [
+      { key: "phi1", label: "PHI 1", type: "clock", color: "#94a3b8" },
+      { key: "phi2", label: "PHI 2", type: "clock", color: "#38bdf8" },
+      { key: "sync", label: "SYNC", type: "bit", color: "#a855f7" },
+      { key: "rw", label: "R/W", type: "bit", color: "#22c55e" },
+      { key: "res", label: "/RES", type: "bit", color: "#f97316" },
+      { key: "csVia", label: "/CS_VIA", type: "bit", color: "#f43f5e" },
+      { key: "ab", label: "AB0-15", type: "bus", color: "#38bdf8" },
+      { key: "db", label: "DB0-7", type: "bus", color: "#fbbf24" }
     ];
 
-    let rowsSvg = "";
-    channels.forEach((ch, idx) => {
-      const yBase = 48 + idx * 36;
-      const yHi = yBase - 14;
-      const yLo = yBase + 4;
-      let d = "";
+    const colW = 105;
+    const leftPad = 85;
+    const totalW = leftPad + steps.length * colW + 20;
+    const rowH = 32;
+    const totalH = signals.length * rowH + 34;
 
-      cycles.forEach((c, ci) => {
-        const x0 = startX + ci * colW;
-        const xm = x0 + colW * 0.5;
-        const x1 = x0 + colW;
-        if (ch.isClock) {
-          if (ch.phase === 1) {
-            d += `${ci === 0 ? `M ${x0} ${yLo}` : ""} L ${x0} ${yHi} L ${xm} ${yHi} L ${xm} ${yLo} L ${x1} ${yLo}`;
+    let svg = `<svg viewBox="0 0 ${totalW} ${totalH}" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">`;
+    svg += `<rect x="${leftPad + activeIdx * colW}" y="22" width="${colW}" height="${signals.length * rowH}" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="1" />`;
+
+    steps.forEach((st, i) => {
+      const cx = leftPad + i * colW + colW / 2;
+      svg += `<text x="${cx}" y="15" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="${i === activeIdx ? "#38bdf8" : "#94a3b8"}">Cyc ${i + 1}</text>`;
+      svg += `<line x1="${leftPad + i * colW}" y1="22" x2="${leftPad + i * colW}" y2="${22 + signals.length * rowH}" stroke="#1e293b" stroke-width="1" />`;
+    });
+
+    signals.forEach((sig, rIdx) => {
+      const yTop = 26 + rIdx * rowH;
+      const yBot = yTop + 18;
+      const yMid = (yTop + yBot) / 2;
+      svg += `<text x="76" y="${yMid + 4}" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="${sig.color}">${sig.label}</text>`;
+
+      if (sig.type === "clock") {
+        let d = "";
+        steps.forEach((_, i) => {
+          const x0 = leftPad + i * colW;
+          const xHalf = x0 + colW * 0.45;
+          const xEnd = x0 + colW;
+          if (sig.key === "phi1") {
+            d += `M ${x0} ${yBot} L ${x0} ${yTop} L ${xHalf - 4} ${yTop} L ${xHalf - 4} ${yBot} L ${xEnd} ${yBot} `;
           } else {
-            d += `${ci === 0 ? `M ${x0} ${yLo}` : ""} L ${xm} ${yLo} L ${xm} ${yHi} L ${x1} ${yHi} L ${x1} ${yLo}`;
+            d += `M ${x0} ${yBot} L ${xHalf + 4} ${yBot} L ${xHalf + 4} ${yTop} L ${xEnd - 4} ${yTop} L ${xEnd - 4} ${yBot} L ${xEnd} ${yBot} `;
           }
-        } else {
-          const val = c.la[ch.key];
-          const y = val ? yHi : yLo;
-          d += `${ci === 0 ? `M ${x0} ${y}` : ` L ${x0} ${y}`} L ${x1} ${y}`;
-        }
-      });
-
-      rowsSvg += `
-        <text x="12" y="${yBase - 2}" font-family="monospace" font-size="12" font-weight="bold" fill="${ch.color}">${ch.name}</text>
-        <path d="${d}" fill="none" stroke="${ch.color}" stroke-width="2.2" />
-      `;
+        });
+        svg += `<path d="${d}" fill="none" stroke="${sig.color}" stroke-width="1.8" />`;
+      } else if (sig.type === "bit") {
+        let d = "";
+        steps.forEach((st, i) => {
+          const x0 = leftPad + i * colW;
+          const x1 = x0 + colW;
+          const y = st.la[sig.key] === 1 ? yTop : yBot;
+          if (i === 0) d += `M ${x0} ${y} L ${x1} ${y} `;
+          else d += `L ${x0} ${y} L ${x1} ${y} `;
+        });
+        svg += `<path d="${d}" fill="none" stroke="${sig.color}" stroke-width="2" />`;
+      } else {
+        steps.forEach((st, i) => {
+          const x0 = leftPad + i * colW + 3;
+          const x1 = leftPad + (i + 1) * colW - 3;
+          const val = st.la[sig.key];
+          svg += `<polygon points="${x0},${yMid} ${x0 + 6},${yTop} ${x1 - 6},${yTop} ${x1},${yMid} ${x1 - 6},${yBot} ${x0 + 6},${yBot}" fill="rgba(15,23,42,0.85)" stroke="${sig.color}" stroke-width="1.5" />`;
+          svg += `<text x="${(x0 + x1) / 2}" y="${yMid + 4}" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#f8fafc">${val}</text>`;
+        });
+      }
     });
 
-    // Address & Data Bus value boxes
-    let busSvg = "";
-    cycles.forEach((c, ci) => {
-      const x0 = startX + ci * colW;
-      const cx = x0 + colW / 2;
-      const isCur = ci === activeIdx;
-      busSvg += `
-        <rect x="${x0}" y="22" width="${colW}" height="285" fill="${isCur ? "rgba(56,189,248,0.14)" : "transparent"}" stroke="#334155" stroke-width="1" />
-        <text x="${cx}" y="16" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="${isCur ? "#38bdf8" : "#94a3b8"}">Cycle ${ci + 1}</text>
-        <rect x="${x0 + 6}" y="254" width="${colW - 12}" height="20" rx="3" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
-        <text x="${cx}" y="268" font-family="monospace" font-size="11" text-anchor="middle" fill="#e0f2fe">${c.la.ab}</text>
-        <rect x="${x0 + 6}" y="280" width="${colW - 12}" height="20" rx="3" fill="#1e293b" stroke="#fb7185" stroke-width="1" />
-        <text x="${cx}" y="294" font-family="monospace" font-size="11" text-anchor="middle" fill="#ffe4e6">${c.la.db}</text>
-      `;
-    });
-
-    document.getElementById("laContainer").innerHTML = `
-      <svg viewBox="0 0 ${totalW} 312" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
-        ${busSvg}
-        ${rowsSvg}
-        <text x="12" y="268" font-family="monospace" font-size="12" font-weight="bold" fill="#38bdf8">AB0–AB15</text>
-        <text x="12" y="294" font-family="monospace" font-size="12" font-weight="bold" fill="#fb7185">DB0–DB7</text>
-      </svg>
-    `;
+    svg += `</svg>`;
+    document.getElementById("laContainer").innerHTML = svg;
   }
 
-  function updateUI() {
-    const scen = SCENARIOS[currentKey];
-    const step = scen.cycles[stepIndex];
+  function render() {
+    const scenarios = buildScenarios(switchByte);
+    const scen = scenarios[currentScenario];
+    const step = scen.steps[currentStep];
 
     document.getElementById("cycleTitle").textContent = step.title;
     document.getElementById("cycleDesc").textContent = step.desc;
 
-    btnPrev.disabled = stepIndex === 0;
-    btnNext.disabled = stepIndex === scen.cycles.length - 1;
+    // Status Flags
+    const flagOrder = ["N", "V", "U", "B", "D", "I", "Z", "C"];
+    const flagLabels = ["N", "V", "-", "B", "D", "I", "Z", "C"];
+    document.getElementById("flagGrid").innerHTML = flagOrder.map((k, i) => {
+      const v = step.flags[k];
+      return `<div class="flag-cell ${v ? "set" : ""}">
+        <div class="flag-val">${v}</div>
+        <div class="flag-lbl">${flagLabels[i]}</div>
+      </div>`;
+    }).join("");
 
-    // Status Register (N V - B D I Z C)
-    const flagNames = ["N", "V", "-", "B", "D", "I", "Z", "C"];
-    document.getElementById("statusGrid").innerHTML = step.flags
-      .map(
-        (bit, i) => `
-        <div class="status-cell ${bit === 1 && i !== 2 ? "active" : ""}">
-          <div class="status-bit">${bit}</div>
-          <div class="status-lbl">${flagNames[i]}</div>
-        </div>`
-      )
-      .join("");
-
-    // VIA Port B LEDs
-    let ledsHtml = "";
-    for (let b = 7; b >= 0; b--) {
-      const isOn = ((step.viaB >> b) & 1) === 1;
-      ledsHtml += `
-        <div class="led-item">
-          <div class="led-bulb ${isOn ? "on" : ""}"></div>
-          <div>PB${b}</div>
-        </div>`;
+    // LEDs
+    let ledHtml = "";
+    for (let bit = 7; bit >= 0; bit--) {
+      const on = ((step.leds >> bit) & 1) === 1;
+      ledHtml += `<div class="led-item">
+        <div class="led-bulb ${on ? "on" : ""}"></div>
+        <div class="led-lbl">PB${bit}</div>
+      </div>`;
     }
-    document.getElementById("viaLeds").innerHTML = ledsHtml;
+    document.getElementById("ledRow").innerHTML = ledHtml;
+    document.getElementById("ledHexBadge").textContent = `${hex2(step.leds)} (${bin8(step.leds)})`;
 
-    // Memory Map
-    document.getElementById("memBody").innerHTML = scen.mem
-      .map(
-        (m) => `
-        <tr class="${m.addr === step.activeMem ? "mem-active" : ""}">
-          <td>${m.addr}</td>
-          <td>${m.val}</td>
-          <td>${m.desc}</td>
-        </tr>`
-      )
-      .join("");
+    // Memory Map Table
+    const memRows = [
+      { addr: "$E000", val: "$AD", desc: "ROM: LDA $8001 (Opcode)" },
+      { addr: "$E001", val: "$01", desc: "ROM: ADL ($01)" },
+      { addr: "$E002", val: "$80", desc: "ROM: ADH ($80)" },
+      { addr: "$E003", val: "$8D", desc: "ROM: STA $8000 (Opcode)" },
+      { addr: "$E004", val: "$00", desc: "ROM: ADL ($00)" },
+      { addr: "$E005", val: "$80", desc: "ROM: ADH ($80)" },
+      { addr: "$8000", val: hex2(step.leds), desc: "6522 VIA Port B (Output LEDs)" },
+      { addr: "$8001", val: hex2(switchByte), desc: "6522 VIA Port A (DIP Switches)" },
+      { addr: "$FFFC", val: "$00", desc: "ROM: /RES Vector Low (PCL)" },
+      { addr: "$FFFD", val: "$E0", desc: "ROM: /RES Vector High (PCH)" }
+    ];
+    document.getElementById("memBody").innerHTML = memRows.map((r) => {
+      let cls = "";
+      if (step.memHighlight && step.memHighlight.addr === r.addr) {
+        cls = step.memHighlight.mode === "write" ? "mem-active-write" : "mem-active-read";
+      }
+      return `<tr class="${cls}"><td>${r.addr}</td><td>${r.val}</td><td>${r.desc}</td></tr>`;
+    }).join("");
 
-    renderArchSVG(step);
-    renderLogicAnalyzer(scen.cycles, stepIndex);
+    renderSvg(step);
+    renderLogicAnalyzer(scen.steps, currentStep);
   }
 
-  sel.addEventListener("change", () => {
-    stopAuto();
-    currentKey = sel.value;
-    stepIndex = 0;
-    updateUI();
-  });
-
-  btnPrev.addEventListener("click", () => {
-    stopAuto();
-    if (stepIndex > 0) {
-      stepIndex--;
-      updateUI();
+  document.getElementById("scenarioBtns").addEventListener("click", (e) => {
+    if (e.target.dataset.scen) {
+      currentScenario = e.target.dataset.scen;
+      currentStep = 0;
+      document.querySelectorAll("#scenarioBtns button").forEach((b) => b.classList.remove("active"));
+      e.target.classList.add("active");
+      render();
     }
   });
 
-  btnNext.addEventListener("click", () => {
-    stopAuto();
-    if (stepIndex < SCENARIOS[currentKey].cycles.length - 1) {
-      stepIndex++;
-      updateUI();
+  document.getElementById("prevBtn").addEventListener("click", () => {
+    if (currentStep > 0) {
+      currentStep--;
+      render();
     }
   });
 
-  btnReset.addEventListener("click", () => {
-    stopAuto();
-    stepIndex = 0;
-    updateUI();
+  document.getElementById("nextBtn").addEventListener("click", () => {
+    const max = buildScenarios(switchByte)[currentScenario].steps.length - 1;
+    if (currentStep < max) {
+      currentStep++;
+      render();
+    }
   });
 
-  function stopAuto() {
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    clearInterval(timer);
+    timer = null;
+    document.getElementById("autoBtn").textContent = "Auto Play";
+    currentStep = 0;
+    render();
+  });
+
+  document.getElementById("autoBtn").addEventListener("click", () => {
     if (timer) {
       clearInterval(timer);
       timer = null;
-      btnAuto.textContent = "Auto Play";
-    }
-  }
-
-  btnAuto.addEventListener("click", () => {
-    if (timer) {
-      stopAuto();
+      document.getElementById("autoBtn").textContent = "Auto Play";
       return;
     }
-    btnAuto.textContent = "Pause";
+    document.getElementById("autoBtn").textContent = "Pause";
     timer = setInterval(() => {
-      if (stepIndex < SCENARIOS[currentKey].cycles.length - 1) {
-        stepIndex++;
-        updateUI();
+      const max = buildScenarios(switchByte)[currentScenario].steps.length - 1;
+      if (currentStep < max) {
+        currentStep++;
+        render();
       } else {
-        stopAuto();
+        clearInterval(timer);
+        timer = null;
+        document.getElementById("autoBtn").textContent = "Auto Play";
       }
-    }, 1500);
+    }, 1300);
   });
 
-  updateUI();
+  renderSwitches();
+  render();
 })();
