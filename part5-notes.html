@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Part 5 Study Notes &amp; Flowcharts | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    h3 { color: var(--primary); font-size: 1.1rem; margin: 1.15rem 0 0.45rem; }
+    p { margin-bottom: 0.9rem; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.45rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    tr:nth-child(even) { background: #f8fafc; }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1: ALU &amp; Stack</a>
+      <a href="part2.html">Part 2: JSR / RTS</a>
+      <a href="part3.html">Part 3: BRK / RTI</a>
+      <a href="part4.html">Part 4: Indexing &amp; Branches</a>
+      <a href="part5.html" style="color:#ffffff;font-weight:700;">Part 5 Simulator</a>
+      <a href="part5-notes.html" style="color:#38bdf8;font-weight:700;">Part 5 Study Notes</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Lecture &amp; Lab Companion Notes</span>
+      <h1>MOS 6502 Cold-Boot Reset (/RES) &amp; Memory-Mapped I/O Study Guide</h1>
+      <p>Engineering theory, hardware vector mechanics, address decoding, and execution flowcharts supporting Simulator Part 5.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1: /RES HARDWARE RESET -->
+    <section>
+      <h2>1. The 7-Cycle Cold-Boot Reset Sequence (<code>/RES</code>)</h2>
+      <p>When power is first applied to a MOS 6502 system (or when the external reset button pulls the active-low <code>/RES</code> pin to <code>0V</code> for at least two clock cycles), the processor's internal registers contain indeterminate states. The <code>/RES</code> hardware sequence forces the CPU into a deterministic state and locates the boot firmware in ROM.</p>
+
+      <h3>Why Does <code>/RES</code> Perform Three "Dummy" Stack Reads?</h3>
+      <p>Internally, the 6502 reuses the exact same 7-cycle PLA state machine for <code>BRK</code>, <code>IRQ</code>, <code>NMI</code>, and <code>/RES</code>. During an interrupt, Cycles 3, 4, and 5 push <code>PCH</code>, <code>PCL</code>, and Status (<code>P</code>) onto Page 1 (<code>$0100 + SP</code>) while decrementing <code>SP</code> three times.</p>
+      <ul>
+        <li><strong>Write Suppression (<code>R/W = 1</code>):</strong> During <code>/RES</code>, there is no valid program running to return to, and external RAM contents might contain critical diagnostic data. Therefore, the CPU suppresses the write enable signal and holds <code>R/W = 1</code> (Read) across Cycles 3–5.</li>
+        <li><strong>Stack Pointer Initialization:</strong> Even though no bytes are written to Page 1, the V-notched ALU still decrements the Stack Pointer three times (<code>$00 &rarr; $FF &rarr; $FE &rarr; $FD</code>). This is why 6502 assembly programs conventionally start with <code>LDX #$FF; TXS</code> to re-align the stack top to <code>$01FF</code>.</li>
+        <li><strong>Interrupt Masking (<code>I = 1</code>):</strong> In Cycle 5, the Interrupt Disable flag (<code>I</code>) is forced to <code>1</code> so spurious peripheral <code>/IRQ</code> signals cannot interrupt the boot routine before the stack and I/O chips are configured.</li>
+      </ul>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Cycle</th>
+            <th>Address Bus</th>
+            <th>Data Bus</th>
+            <th><code>R/W</code></th>
+            <th>Hardware Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1–2</strong></td><td>Internal</td><td>High-Z</td><td>1 (Read)</td><td><code>/RES</code> detected LOW; internal PLA timing counters reset.</td></tr>
+          <tr><td><strong>3</strong></td><td><code>$0100</code></td><td>Ignored</td><td>1 (Read)</td><td>Dummy stack read 1; ALU decrements <code>SP</code> (<code>$00 &rarr; $FF</code>).</td></tr>
+          <tr><td><strong>4</strong></td><td><code>$01FF</code></td><td>Ignored</td><td>1 (Read)</td><td>Dummy stack read 2; ALU decrements <code>SP</code> (<code>$FF &rarr; $FE</code>).</td></tr>
+          <tr><td><strong>5</strong></td><td><code>$01FE</code></td><td>Ignored</td><td>1 (Read)</td><td>Dummy stack read 3; <code>SP</code> becomes <code>$FD</code>; sets Status flag <code>I = 1</code>.</td></tr>
+          <tr><td><strong>6</strong></td><td><code>$FFFC</code></td><td><code>$00</code></td><td>1 (Read)</td><td>Fetches Reset Vector Low Byte (<code>PCL</code>) from ROM into Data Latch.</td></tr>
+          <tr><td><strong>7</strong></td><td><code>$FFFD</code></td><td><code>$E0</code></td><td>1 (Read)</td><td>Fetches Reset Vector High Byte (<code>PCH</code>); loads <code>PC = $E000</code>.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 2: MEMORY-MAPPED I/O -->
+    <section>
+      <h2>2. Memory-Mapped I/O Interfacing (<code>LDA $8001</code> &amp; <code>STA $8000</code>)</h2>
+      <p>Unlike Intel processors (e.g., Z80 or x86) that dedicate separate <code>IN</code>/<code>OUT</code> instructions and an <code>/IORQ</code> control pin, the MOS 6502 uses <strong>Memory-Mapped I/O</strong>. Peripheral interface chips such as the <strong>MOS 6522 VIA (Versatile Interface Adapter)</strong> sit directly on the standard 16-bit address bus and 8-bit data bus.</p>
+
+      <div class="callout">
+        <strong>Address Decoding Principle:</strong> In Simulator Part 5, the 6522 VIA is mapped to base address <code>$8000</code>. When the CPU places <code>$8000</code> or <code>$8001</code> onto <code>AB0–AB15</code>, address line <code>A15 = 1</code> while <code>A14–A4 = 0</code>. External glue logic asserts the VIA's active-low Chip Select (<code>/CS_VIA = 0</code>), while register select lines <code>RS3–RS0</code> connect directly to <code>A3–A0</code>.
+      </div>
+
+      <ul>
+        <li><strong><code>LDA $8001</code> (Reading Switches via Port A — 4 Cycles):</strong> Fetches opcode <code>$AD</code>, low byte <code>$01</code>, and high byte <code>$80</code>. On Cycle 4, <code>AB = $8001</code> and <code>R/W = 1</code>. The 6522 VIA places the live logic levels of its 8 input pins (<code>$A5 = 10100101b</code>) onto <code>DB0–DB7</code>. The 6502 latches <code>$A5</code> into the Accumulator and updates flags (<code>N = 1</code> since bit 7 is <code>1</code>).</li>
+        <li><strong><code>STA $8000</code> (Driving LEDs via Port B — 4 Cycles):</strong> Fetches opcode <code>$8D</code>, low byte <code>$00</code>, and high byte <code>$80</code>. On Cycle 4, <code>AB = $8000</code> and the CPU drives <code>R/W = 0</code> (Write) while placing Accumulator byte <code>$55</code> (<code>01010101b</code>) onto <code>DB0–DB7</code>. On the falling edge of <code>&Phi;2</code>, the VIA latches <code>$55</code> into Output Register B (<code>ORB</code>), illuminating alternating LEDs.</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 3: VECTOR FLOWCHART -->
+    <section>
+      <h2>3. Hardware Flowchart: Reset Vectoring &amp; Memory-Mapped I/O Cycle</h2>
+      <p>The flowchart below summarizes how the 6502 transitions from a cold-boot <code>/RES</code> trigger into executing memory-mapped peripheral instructions.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 860 540" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 Reset Sequence and Memory-Mapped IO Flowchart">
+          <defs>
+            <marker id="fc-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+          </defs>
+
+          <rect x="8" y="8" width="844" height="524" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="24" y="34" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0f2942">FLOWCHART: 6502 COLD-BOOT (/RES) &amp; MEMORY-MAPPED I/O EXECUTION</text>
+
+          <!-- Left Column: /RES Sequence -->
+          <rect x="60" y="55" width="290" height="44" rx="22" fill="#0f2942" />
+          <text x="205" y="82" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">Start: /RES Pin Pulled LOW</text>
+
+          <line x1="205" y1="99" x2="205" y2="128" stroke="#0f2942" stroke-width="2" marker-end="url(#fc-arr)" />
+
+          <rect x="60" y="130" width="290" height="54" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+          <text x="205" y="153" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Cycles 1–2: Reset Internal PLA</text>
+          <text x="205" y="171" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#475569">Force R/W = 1 (Read) to protect RAM</text>
+
+          <line x1="205" y1="184" x2="205" y2="213" stroke="#0f2942" stroke-width="2" marker-end="url(#fc-arr)" />
+
+          <rect x="60" y="215" width="290" height="62" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="205" y="238" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#92400e">Cycles 3–5: 3x Dummy Stack Reads</text>
+          <text x="205" y="256" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#78350f">ALU decrements SP ($00 &rarr; $FD); Set I = 1</text>
+
+          <line x1="205" y1="277" x2="205" y2="306" stroke="#0f2942" stroke-width="2" marker-end="url(#fc-arr)" />
+
+          <rect x="60" y="308" width="290" height="62" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+          <text x="205" y="331" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Cycles 6–7: Fetch Reset Vector</text>
+          <text x="205" y="349" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#475569">Read $FFFC (PCL) &amp; $FFFD (PCH) &rarr; PC = $E000</text>
+
+          <!-- Connector from Left Column to Right Column -->
+          <path d="M 350 339 L 415 339 L 415 80 L 478 80" fill="none" stroke="#0f2942" stroke-width="2" marker-end="url(#fc-arr)" />
+
+          <!-- Right Column: Memory-Mapped I/O -->
+          <rect x="480" y="55" width="320" height="52" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="640" y="77" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Cycles 1–3: Fetch I/O Instruction</text>
+          <text x="640" y="95" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#0369a1">Fetch Opcode + ADL + ADH ($8000 / $8001)</text>
+
+          <line x1="640" y1="107" x2="640" y2="138" stroke="#0f2942" stroke-width="2" marker-end="url(#fc-arr)" />
+
+          <!-- Decision Diamond -->
+          <polygon points="640,140 775,195 640,250 505,195" fill="#ffffff" stroke="#0f2942" stroke-width="2" />
+          <text x="640" y="191" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Cycle 4: Is R/W = 1</text>
+          <text x="640" y="207" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#475569">(Read or Write)?</text>
+
+          <!-- Branch Left (Read) -->
+          <path d="M 505 195 L 455 195 L 455 305" fill="none" stroke="#15803d" stroke-width="2" marker-end="url(#fc-arr)" />
+          <text x="480" y="186" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#15803d">R/W = 1</text>
+
+          <rect x="385" y="308" width="215" height="72" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
+          <text x="492" y="331" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#15803d">LDA $8001 (Input Read)</text>
+          <text x="492" y="349" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#166534">/CS_VIA=0; VIA drives DB0–DB7;</text>
+          <text x="492" y="365" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#166534">Latch into A; Update N &amp; Z</text>
+
+          <!-- Branch Right (Write) -->
+          <path d="M 775 195 L 815 195 L 815 305" fill="none" stroke="#be123c" stroke-width="2" marker-end="url(#fc-arr)" />
+          <text x="795" y="186" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#be123c">R/W = 0</text>
+
+          <rect x="620" y="308" width="215" height="72" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="2" />
+          <text x="727" y="331" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#be123c">STA $8000 (Output Write)</text>
+          <text x="727" y="349" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#9f1239">/CS_VIA=0; CPU drives A onto DB;</text>
+          <text x="727" y="365" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#9f1239">VIA latches Port B LEDs on &Phi;2&darr;</text>
+
+          <!-- Merge to End -->
+          <path d="M 492 380 L 492 425 L 610 425 L 610 453" fill="none" stroke="#0f2942" stroke-width="2" marker-end="url(#fc-arr)" />
+          <path d="M 727 380 L 727 425 L 610 425" fill="none" stroke="#0f2942" stroke-width="2" />
+
+          <rect x="465" y="455" width="290" height="44" rx="22" fill="#0f2942" />
+          <text x="610" y="482" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">Fetch Next Opcode at PC (SYNC = 1)</text>
+        </svg>
+        <p class="caption">Figure 1: Complete operational flow from asserting /RES through Page 1 dummy reads, $FFFC–$FFFD vector fetching, and Cycle 4 read/write bus differentiation for a 6522 VIA peripheral.</p>
+      </div>
+    </section>
+
+  </main>
+
+</body>
+</html>

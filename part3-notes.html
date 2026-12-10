@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Part 3 Study Notes &amp; Flowcharts | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    h3 { color: var(--primary); font-size: 1.1rem; margin: 1.15rem 0 0.45rem; }
+    p { margin-bottom: 0.9rem; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.45rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    tr:nth-child(even) { background: #f8fafc; }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1: ALU &amp; Stack</a>
+      <a href="part2.html">Part 2: JSR / RTS</a>
+      <a href="part3.html" style="color:#ffffff;font-weight:700;">Part 3 Simulator</a>
+      <a href="part3-notes.html" style="color:#38bdf8;font-weight:700;">Part 3 Study Notes</a>
+      <a href="part4.html">Part 4: Indexing &amp; Branches</a>
+      <a href="part5.html">Part 5: Reset &amp; I/O</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Lecture &amp; Lab Companion Notes</span>
+      <h1>MOS 6502 Interrupts, Status Stacking &amp; Hardware Vectors (BRK &amp; RTI)</h1>
+      <p>Engineering analysis of 3-byte interrupt stacking, the synthesized Break flag (B), hardware vectors, and RTI restoration supporting Simulator Part 3.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1: BRK VS HARDWARE /IRQ -->
+    <section>
+      <h2>1. Software Interrupts (<code>BRK</code>) vs. Hardware Maskable Interrupts (<code>/IRQ</code>)</h2>
+      <p>Both the software <code>BRK</code> instruction (opcode <code>$00</code>) and an external active-low <code>/IRQ</code> pin trigger share the exact same 7-cycle PLA interrupt sequence and vector through memory addresses <code>$FFFE</code> (low byte) and <code>$FFFF</code> (high byte).</p>
+      <ul>
+        <li><strong>How the ISR Distinguishes <code>BRK</code> from <code>/IRQ</code> (The Synthesized <code>B</code> Flag):</strong> Internally, bit 4 of the Processor Status Register (<code>P</code>) does not exist as a physical flip-flop! Instead, when Cycle 5 pushes <code>P</code> onto Page 1 (<code>$0100 + SP</code>), the data bus driver synthesizes bit 4 as <code>1</code> if the interrupt was triggered by <code>BRK</code>, or <code>0</code> if triggered by hardware <code>/IRQ</code> or <code>/NMI</code>.</li>
+        <li><strong>2-Byte Signature Behaviour:</strong> Although <code>BRK</code> is a 1-byte opcode (<code>$00</code>), Cycle 2 performs a dummy read at <code>PC + 1</code> and increments <code>PC</code> a second time (<code>PC + 2</code>) before pushing <code>PCH</code> and <code>PCL</code>. Compilers and monitors often place a 1-byte break reason code immediately after <code>BRK</code>.</li>
+        <li><strong>Automatic Interrupt Masking (<code>I = 1</code>):</strong> At the end of Cycle 5, the CPU sets the Interrupt Disable flag (<code>I = 1</code>) so peripheral <code>/IRQ</code> lines cannot re-trigger while the Interrupt Service Routine (ISR) is executing.</li>
+      </ul>
+
+      <div class="callout">
+        <strong>6502 Hardware Vector Table ($FFFA–$FFFF):</strong><br />
+        &bull; <code>$FFFA–$FFFB</code>: Non-Maskable Interrupt (<code>/NMI</code> — edge-triggered, ignores <code>I</code> flag)<br />
+        &bull; <code>$FFFC–$FFFD</code>: Cold-Boot Hardware Reset (<code>/RES</code> — covered in Part 5)<br />
+        &bull; <code>$FFFE–$FFFF</code>: Maskable Interrupt Request (<code>/IRQ</code>) &amp; Software Break (<code>BRK</code>)
+      </div>
+    </section>
+
+    <!-- SECTION 2: RTI VS RTS COMPARISON -->
+    <section>
+      <h2>2. Why <code>RTI</code> (6 Cycles) Differs from <code>RTS</code> (6 Cycles)</h2>
+      <p>Students frequently confuse <code>RTI</code> (opcode <code>$40</code>) with <code>RTS</code> (opcode <code>$60</code>) because both take <strong>6 clock cycles</strong>. However, their stack frames and Program Counter adjustments are fundamentally different:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th><code>RTI</code> (Return from Interrupt)</th>
+            <th><code>RTS</code> (Return from Subroutine)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Bytes Pulled from Stack</strong></td>
+            <td><strong>3 Bytes:</strong> Status (<code>P</code>), then <code>PCL</code>, then <code>PCH</code>.</td>
+            <td><strong>2 Bytes:</strong> <code>PCL</code>, then <code>PCH</code> (Status <code>P</code> untouched).</td>
+          </tr>
+          <tr>
+            <td><strong><code>PC</code> Adjustment in Cycle 6</strong></td>
+            <td><strong>None (Exact PC):</strong> Interrupts save the exact return address, so Cycle 6 pulls <code>PCH</code> directly without adding <code>+1</code>.</td>
+            <td><strong><code>PC &larr; PC + 1</code>:</strong> Because <code>JSR</code> pushed <code>return_address &minus; 1</code>, Cycle 6 spends a dummy read incrementing <code>PC</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Interrupt Flag (<code>I</code>) Restoration</strong></td>
+            <td>Restores <code>I</code> from the popped Status byte (re-enabling <code>/IRQ</code> automatically).</td>
+            <td>Leaves <code>I</code> flag unchanged.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3: VECTOR FLOWCHART -->
+    <section>
+      <h2>3. Hardware Flowchart: <code>BRK</code> Context Stacking &amp; <code>RTI</code> Restoration</h2>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 880 510" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 BRK and RTI Flowchart">
+          <defs>
+            <marker id="fc3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+          </defs>
+
+          <rect x="8" y="8" width="864" height="494" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="24" y="34" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0f2942">FLOWCHART: BRK ($00) VECTORING &amp; RTI ($40) CONTEXT RESTORATION</text>
+
+          <!-- Left Column: BRK -->
+          <rect x="50" y="54" width="340" height="48" rx="22" fill="#0f2942" />
+          <text x="220" y="75" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#ffffff">BRK ($00): T1 Fetch $00, T2 Read Padding</text>
+          <text x="220" y="91" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#bae6fd">PC increments twice (PC &rarr; PC + 2)</text>
+
+          <line x1="220" y1="102" x2="220" y2="132" stroke="#0f2942" stroke-width="2" marker-end="url(#fc3)" />
+
+          <rect x="50" y="134" width="340" height="66" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="2" />
+          <text x="220" y="157" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#be123c">T3–T4: Push PCH then PCL (R/W = 0)</text>
+          <text x="220" y="175" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#9f1239">Write to $0100+SP; ALU decrements SP twice</text>
+
+          <line x1="220" y1="200" x2="220" y2="230" stroke="#0f2942" stroke-width="2" marker-end="url(#fc3)" />
+
+          <rect x="50" y="232" width="340" height="68" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="220" y="255" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#92400e">T5: Push Status P with B=1 Synthesized</text>
+          <text x="220" y="273" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#78350f">Write P (B=1) to stack; SP--; Set I = 1</text>
+
+          <line x1="220" y1="300" x2="220" y2="330" stroke="#0f2942" stroke-width="2" marker-end="url(#fc3)" />
+
+          <rect x="50" y="332" width="340" height="64" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="220" y="355" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">T6–T7: Fetch Vector $FFFE &amp; $FFFF</text>
+          <text x="220" y="373" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#0369a1">Load PC = ISR ($0400) &rarr; Execute ISR</text>
+
+          <!-- Connector to Right Column -->
+          <path d="M 390 364 L 435 364 L 435 78 L 483 78" fill="none" stroke="#0f2942" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#fc3)" />
+
+          <!-- Right Column: RTI -->
+          <rect x="485" y="54" width="345" height="48" rx="22" fill="#0f2942" />
+          <text x="657" y="75" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#ffffff">RTI ($40): T1 Fetch $40, T2 Dummy Read</text>
+          <text x="657" y="91" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#bae6fd">Address Buffer loads $0100 + SP</text>
+
+          <line x1="657" y1="102" x2="657" y2="132" stroke="#0f2942" stroke-width="2" marker-end="url(#fc3)" />
+
+          <rect x="485" y="134" width="345" height="60" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="657" y="157" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#92400e">T3: Dummy Read Empty Slot ($0100+SP)</text>
+          <text x="657" y="175" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#78350f">ALU pre-increments SP ($FC &rarr; $FD)</text>
+
+          <line x1="657" y1="194" x2="657" y2="224" stroke="#0f2942" stroke-width="2" marker-end="url(#fc3)" />
+
+          <rect x="485" y="226" width="345" height="66" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
+          <text x="657" y="249" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#15803d">T4: Pull Status Register P ($0100+SP)</text>
+          <text x="657" y="267" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#166534">Restore flags (I=0); ALU increments SP++</text>
+
+          <line x1="657" y1="292" x2="657" y2="322" stroke="#0f2942" stroke-width="2" marker-end="url(#fc3)" />
+
+          <rect x="485" y="324" width="345" height="72" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="657" y="347" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">T5–T6: Pull PCL then PCH (Exact PC)</text>
+          <text x="657" y="365" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#0369a1">No +1 increment needed &rarr; PC = $0202</text>
+
+          <!-- Bottom Summary -->
+          <rect x="50" y="422" width="780" height="52" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="440" y="444" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">Key HND Takeaway: Saving Working Registers in an ISR</text>
+          <text x="440" y="462" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#475569">Because BRK/IRQ only pushes PC and P automatically, an ISR must manually PHA / TXA / PHA at entry and PLA / TAX / PLA before RTI.</text>
+        </svg>
+        <p class="caption">Figure 1: Complete 7-cycle BRK interrupt vectoring sequence ($FFFE–$FFFF) and 6-cycle RTI context restoration.</p>
+      </div>
+    </section>
+
+  </main>
+
+</body>
+</html>

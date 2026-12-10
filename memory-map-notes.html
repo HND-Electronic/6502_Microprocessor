@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Memory Map &amp; 74LS138 Address Decoding | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.8rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    h3 { color: var(--primary); font-size: 1.12rem; margin: 1.15rem 0 0.45rem; }
+    p { margin-bottom: 0.9rem; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.45rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+    .warn-callout {
+      background: #fff1f2;
+      border-left: 4px solid #be123c;
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    tr:nth-child(even) { background: #f8fafc; }
+    tr.highlight-row { background: #fef3c7; font-weight: 600; }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+
+    /* Interactive Address Decoder Sandbox */
+    .decoder-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+    .decoder-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .decoder-controls input {
+      font-family: "Consolas", monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 0.45rem 0.75rem;
+      width: 130px;
+      border: 1px solid #94a3b8;
+      border-radius: 5px;
+      text-transform: uppercase;
+    }
+    .decoder-controls button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .decoder-controls button:hover { background: #0369a1; }
+    .preset-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .preset-btns button {
+      background: #e2e8f0;
+      color: #0f2942;
+      font-size: 0.82rem;
+      padding: 0.35rem 0.65rem;
+    }
+    .preset-btns button:hover { background: #cbd5e1; }
+
+    .bit-strip {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 3px;
+      font-family: "Consolas", monospace;
+      text-align: center;
+      margin: 0.75rem 0;
+    }
+    .bit-cell {
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      background: #fff;
+      padding: 0.25rem 0;
+    }
+    .bit-cell.top3 { background: #fef3c7; border-color: #d97706; }
+    .bit-name { font-size: 0.68rem; color: var(--muted); }
+    .bit-val { font-size: 0.95rem; font-weight: 700; color: var(--primary); }
+    .decode-result {
+      padding: 0.85rem 1rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 4px solid #15803d;
+      border-radius: 0 5px 5px 0;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1: ALU &amp; Stack</a>
+      <a href="part2.html">Part 2: JSR / RTS</a>
+      <a href="part3.html">Part 3: BRK / RTI</a>
+      <a href="part4.html">Part 4: Indexing &amp; Branches</a>
+      <a href="part5.html">Part 5: Reset &amp; I/O</a>
+      <a href="opcodes-notes.html">Opcodes Reference</a>
+      <a href="memory-map-notes.html" style="color:#ffffff;font-weight:700;">Memory Map &amp; 74LS138</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Hardware Interfacing &amp; Bus Decoding</span>
+      <h1>MOS 6502 64 KB Memory Map &amp; 74LS138 Address Decoding</h1>
+      <p>How external TTL glue logic decodes A13–A15 and Phase 2 (&Phi;2) to generate active-low chip selects (/CS_RAM, /CS_VIA, /CS_ROM) without bus contention.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1: 64KB MEMORY MAP & 74LS138 SCHEMATIC -->
+    <section>
+      <h2>1. 64 KB System Memory Map &amp; 74LS138 3-to-8 Decoder Schematic</h2>
+      <p>The MOS 6502 has a 16-bit address bus (<code>A0–A15</code>), giving a linear 64 KB address space (<code>$0000–$FFFF</code> = 65,536 bytes). Because the 6502 uses <strong>memory-mapped I/O</strong> (no separate <code>IN</code> or <code>OUT</code> pins), RAM, peripheral interface chips (such as the 6522 VIA from Simulator Part 5), and boot ROM all share the same 8-bit data bus (<code>D0–D7</code>).</p>
+      <p>To prevent multiple chips from driving <code>D0–D7</code> simultaneously (<strong>bus contention</strong>), a <strong>74LS138 3-to-8 Line Decoder</strong> splits the 64 KB space into eight equal <strong>8 KB blocks</strong> using address lines <code>A13</code>, <code>A14</code>, and <code>A15</code>:</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 920 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 Memory Map and 74LS138 Address Decoder Schematic">
+          <defs>
+            <marker id="arrDec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+            <marker id="arrRedDec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c" />
+            </marker>
+          </defs>
+
+          <rect x="6" y="6" width="908" height="418" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="22" y="30" font-family="sans-serif" font-size="13.5" font-weight="bold" fill="#0f2942">74LS138 3-TO-8 ADDRESS DECODER SCHEMATIC &amp; 64 KB SYSTEM MEMORY MAP</text>
+
+          <!-- Left: MOS 6502 CPU Block -->
+          <rect x="24" y="65" width="155" height="230" rx="6" fill="#ffffff" stroke="#0f2942" stroke-width="2" />
+          <text x="101" y="92" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#0f2942">MOS 6502 CPU</text>
+          <text x="165" y="130" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#0f2942">A13</text>
+          <text x="165" y="158" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#0f2942">A14</text>
+          <text x="165" y="186" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#0f2942">A15</text>
+          <text x="165" y="232" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#0284c7">&Phi;2 (Clock)</text>
+          <text x="165" y="272" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#475569">A0–A12</text>
+
+          <!-- Wires from 6502 to 74LS138 -->
+          <line x1="179" y1="126" x2="262" y2="126" stroke="#0f2942" stroke-width="2" marker-end="url(#arrDec)" />
+          <line x1="179" y1="154" x2="262" y2="154" stroke="#0f2942" stroke-width="2" marker-end="url(#arrDec)" />
+          <line x1="179" y1="182" x2="262" y2="182" stroke="#0f2942" stroke-width="2" marker-end="url(#arrDec)" />
+          <line x1="179" y1="228" x2="262" y2="228" stroke="#0284c7" stroke-width="2" marker-end="url(#arrDec)" />
+
+          <!-- Middle: 74LS138 IC -->
+          <rect x="266" y="65" width="185" height="275" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="358" y="90" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#0f2942">74LS138 Decoder</text>
+          <text x="358" y="106" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#0369a1">3-to-8 Line Demux</text>
+
+          <!-- Select Pins -->
+          <text x="276" y="130" font-family="monospace" font-size="11" font-weight="bold" fill="#0f2942">A (Select 0)</text>
+          <text x="276" y="158" font-family="monospace" font-size="11" font-weight="bold" fill="#0f2942">B (Select 1)</text>
+          <text x="276" y="186" font-family="monospace" font-size="11" font-weight="bold" fill="#0f2942">C (Select 2)</text>
+
+          <!-- Enable Pins -->
+          <text x="276" y="232" font-family="monospace" font-size="11" font-weight="bold" fill="#0284c7">G1 (Active HIGH)</text>
+          <text x="276" y="256" font-family="monospace" font-size="10.5" fill="#475569">/G2A &rarr; GND (0V)</text>
+          <text x="276" y="276" font-family="monospace" font-size="10.5" fill="#475569">/G2B &rarr; GND (0V)</text>
+
+          <!-- Active-Low Outputs on Right of 74LS138 -->
+          <text x="442" y="122" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#15803d">/Y0 ($0000–$1FFF)</text>
+          <text x="442" y="148" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#15803d">/Y1 ($2000–$3FFF)</text>
+          <text x="442" y="174" font-family="monospace" font-size="10.5" text-anchor="end" fill="#64748b">/Y2 ($4000–$5FFF)</text>
+          <text x="442" y="200" font-family="monospace" font-size="10.5" text-anchor="end" fill="#64748b">/Y3 ($6000–$7FFF)</text>
+          <text x="442" y="232" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#be123c">/Y4 ($8000–$9FFF)</text>
+          <text x="442" y="258" font-family="monospace" font-size="10.5" text-anchor="end" fill="#64748b">/Y5 ($A000–$BFFF)</text>
+          <text x="442" y="284" font-family="monospace" font-size="10.5" text-anchor="end" fill="#64748b">/Y6 ($C000–$DFFF)</text>
+          <text x="442" y="314" font-family="monospace" font-size="11" font-weight="bold" text-anchor="end" fill="#92400e">/Y7 ($E000–$FFFF)</text>
+
+          <!-- Chip Select Lines to Target Devices -->
+          <line x1="451" y1="118" x2="545" y2="118" stroke="#15803d" stroke-width="2" marker-end="url(#arrDec)" />
+          <text x="498" y="111" font-family="monospace" font-size="10" font-weight="bold" text-anchor="middle" fill="#15803d">/CS_RAM</text>
+
+          <line x1="451" y1="228" x2="545" y2="228" stroke="#be123c" stroke-width="2" marker-end="url(#arrRedDec)" />
+          <text x="498" y="221" font-family="monospace" font-size="10" font-weight="bold" text-anchor="middle" fill="#be123c">/CS_VIA</text>
+
+          <line x1="451" y1="310" x2="545" y2="310" stroke="#d97706" stroke-width="2" marker-end="url(#arrDec)" />
+          <text x="498" y="303" font-family="monospace" font-size="10" font-weight="bold" text-anchor="middle" fill="#92400e">/CS_ROM</text>
+
+          <!-- Right: Memory Map Stack -->
+          <rect x="550" y="54" width="340" height="340" rx="6" fill="#ffffff" stroke="#0f2942" stroke-width="2" />
+          <text x="720" y="75" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">64 KB SYSTEM MEMORY MAP</text>
+
+          <!-- RAM Block -->
+          <rect x="565" y="86" width="310" height="84" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" />
+          <text x="720" y="106" font-family="monospace" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#15803d">$0000–$1FFF: 8 KB Static RAM (/Y0)</text>
+          <text x="720" y="124" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#14532d">&bull; $0000–$00FF: Zero Page (Fast 2-Byte Access)</text>
+          <text x="720" y="140" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#14532d">&bull; $0100–$01FF: Hardware Stack (Page 1)</text>
+          <text x="720" y="156" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#14532d">&bull; $0200–$1FFF: User Program &amp; Data RAM</text>
+
+          <!-- Unmapped / Expansion -->
+          <rect x="565" y="176" width="310" height="32" rx="4" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1" />
+          <text x="720" y="196" font-family="monospace" font-size="10.5" text-anchor="middle" fill="#475569">$2000–$7FFF: Expansion RAM / Open Bus (/Y1–/Y3)</text>
+
+          <!-- I/O Block -->
+          <rect x="565" y="214" width="310" height="62" rx="4" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5" />
+          <text x="720" y="234" font-family="monospace" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#be123c">$8000–$9FFF: I/O Space — 6522 VIA (/Y4)</text>
+          <text x="720" y="252" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#881337">Registers RS0–RS3 ($8000–$800F, mirrored across 8 KB)</text>
+          <text x="720" y="267" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#881337">Port B Output ($8000) &amp; Port A Input ($8001)</text>
+
+          <!-- ROM Block -->
+          <rect x="565" y="282" width="310" height="98" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+          <text x="720" y="302" font-family="monospace" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#92400e">$E000–$FFFF: 8 KB Boot &amp; OS ROM (/Y7)</text>
+          <text x="720" y="320" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#78350f">&bull; $E000: Cold-Boot Reset Firmware Entry</text>
+          <text x="720" y="338" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#92400e">&bull; $FFFA–$FFFB: /NMI Vector | $FFFC–$FFFD: /RES Vector</text>
+          <text x="720" y="355" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#92400e">&bull; $FFFE–$FFFF: /IRQ &amp; BRK Vector</text>
+        </svg>
+        <p class="caption">Figure 1: Hardware address decoding using a 74LS138 3-to-8 decoder gated by Phase 2 (&Phi;2) on active-high enable pin G1.</p>
+      </div>
+
+      <div class="warn-callout">
+        <strong>Critical HND Hardware Design Rule — Why <code>&Phi;2</code> Is Wired to Enable Pin <code>G1</code>:</strong> During Phase 1 (<code>&Phi;1</code>), the 6502's address bus lines (<code>A0–A15</code>) are still transitioning and settling. Gating the 74LS138 with <code>G1 = &Phi;2</code> ensures all active-low chip selects (<code>/Y0–/Y7</code>) remain strictly inactive (HIGH) during <code>&Phi;1</code> and only assert LOW during <code>&Phi;2</code> when the address bus is guaranteed stable—preventing accidental writes to RAM or peripheral registers!
+      </div>
+    </section>
+
+    <!-- SECTION 2: 74LS138 TRUTH TABLE -->
+    <section>
+      <h2>2. 74LS138 Address Decoder Truth Table</h2>
+      <p>Assuming <code>/G2A = 0</code>, <code>/G2B = 0</code>, and <code>G1 = &Phi;2 = 1</code>, the binary combination of <code>A15</code> (MSB), <code>A14</code>, and <code>A13</code> selects exactly one active-low output line:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th><code>A15</code> (C)</th>
+            <th><code>A14</code> (B)</th>
+            <th><code>A13</code> (A)</th>
+            <th>Active Output</th>
+            <th>Hex Address Range</th>
+            <th>Block Size</th>
+            <th>Assigned System Device</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="highlight-row">
+            <td>0</td><td>0</td><td>0</td>
+            <td><code>/Y0 = 0</code></td>
+            <td><code>$0000 – $1FFF</code></td>
+            <td>8 KB</td>
+            <td>System Static RAM (Zero Page, Page 1 Stack, User RAM)</td>
+          </tr>
+          <tr>
+            <td>0</td><td>0</td><td>1</td>
+            <td><code>/Y1 = 0</code></td>
+            <td><code>$2000 – $3FFF</code></td>
+            <td>8 KB</td>
+            <td>Expansion RAM / Unmapped</td>
+          </tr>
+          <tr>
+            <td>0</td><td>1</td><td>0</td>
+            <td><code>/Y2 = 0</code></td>
+            <td><code>$4000 – $5FFF</code></td>
+            <td>8 KB</td>
+            <td>Unmapped / Expansion</td>
+          </tr>
+          <tr>
+            <td>0</td><td>1</td><td>1</td>
+            <td><code>/Y3 = 0</code></td>
+            <td><code>$6000 – $7FFF</code></td>
+            <td>8 KB</td>
+            <td>Unmapped / Expansion</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>1</td><td>0</td><td>0</td>
+            <td><code>/Y4 = 0</code></td>
+            <td><code>$8000 – $9FFF</code></td>
+            <td>8 KB</td>
+            <td>Memory-Mapped I/O — 6522 VIA (<code>/CS_VIA</code>)</td>
+          </tr>
+          <tr>
+            <td>1</td><td>0</td><td>1</td>
+            <td><code>/Y5 = 0</code></td>
+            <td><code>$A000 – $BFFF</code></td>
+            <td>8 KB</td>
+            <td>Secondary I/O / ACIA Serial Port</td>
+          </tr>
+          <tr>
+            <td>1</td><td>1</td><td>0</td>
+            <td><code>/Y6 = 0</code></td>
+            <td><code>$C000 – $DFFF</code></td>
+            <td>8 KB</td>
+            <td>Unmapped / Expansion ROM</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>1</td><td>1</td><td>1</td>
+            <td><code>/Y7 = 0</code></td>
+            <td><code>$E000 – $FFFF</code></td>
+            <td>8 KB</td>
+            <td>Boot &amp; Interrupt Vector ROM (<code>/CS_ROM</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE ADDRESS DECODER SANDBOX -->
+    <section>
+      <h2>3. Interactive 16-Bit Address Bus Decoder Calculator</h2>
+      <p>Enter any 4-digit hexadecimal address (e.g., <code>01FF</code>, <code>8000</code>, <code>FFFC</code>) to inspect the binary bit pattern on <code>A15–A0</code> and see which 74LS138 output line activates during <code>&Phi;2</code>:</p>
+
+      <div class="decoder-box">
+        <div class="decoder-controls">
+          <label for="hexInput"><strong>16-Bit Address ($):</strong></label>
+          <input type="text" id="hexInput" maxlength="4" value="8001" />
+          <button id="decodeBtn">Decode Address</button>
+          <div class="preset-btns">
+            <button type="button" data-addr="0010">$0010 (Zero Page)</button>
+            <button type="button" data-addr="01FF">$01FF (Stack Top)</button>
+            <button type="button" data-addr="8000">$8000 (VIA Port B)</button>
+            <button type="button" data-addr="8001">$8001 (VIA Port A)</button>
+            <button type="button" data-addr="FFFC">$FFFC (/RES Vector)</button>
+          </div>
+        </div>
+
+        <div class="bit-strip" id="bitStrip"></div>
+        <div class="decode-result" id="decodeResult"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const DEVICES = [
+      { out: "/Y0", range: "$0000–$1FFF", name: "8 KB System Static RAM (/CS_RAM)", detail: "Maps Zero Page ($0000–$00FF), Hardware Stack ($0100–$01FF), and User RAM ($0200–$1FFF)." },
+      { out: "/Y1", range: "$2000–$3FFF", name: "Expansion RAM Block 1", detail: "Available for additional 8 KB SRAM expansion." },
+      { out: "/Y2", range: "$4000–$5FFF", name: "Unmapped / Expansion Block 2", detail: "Open bus unless decoded for extra peripherals." },
+      { out: "/Y3", range: "$6000–$7FFF", name: "Unmapped / Expansion Block 3", detail: "Open bus unless decoded for extra peripherals." },
+      { out: "/Y4", range: "$8000–$9FFF", name: "6522 VIA Memory-Mapped I/O (/CS_VIA)", detail: "Selects the 6522 Versatile Interface Adapter; lower bits A3–A0 choose internal register RS3–RS0 (e.g., $8000 = ORB, $8001 = IRA)." },
+      { out: "/Y5", range: "$A000–$BFFF", name: "Secondary I/O / 6551 ACIA", detail: "Typically assigned to serial UART or timer peripherals." },
+      { out: "/Y6", range: "$C000–$DFFF", name: "Expansion ROM Block", detail: "Available for user firmware or BASIC interpreter ROM." },
+      { out: "/Y7", range: "$E000–$FFFF", name: "8 KB System Boot & Vector ROM (/CS_ROM)", detail: "Contains cold-boot firmware ($E000) and the 6 hardware vector bytes at $FFFA–$FFFF (/NMI, /RES, /IRQ)." }
+    ];
+
+    function decodeHex(raw) {
+      const clean = raw.replace(/[^0-9a-fA-F]/g, "").padStart(4, "0").slice(0, 4).toUpperCase();
+      document.getElementById("hexInput").value = clean;
+      const val = parseInt(clean, 16);
+      const bin = val.toString(2).padStart(16, "0");
+
+      let stripHtml = "";
+      for (let i = 0; i < 16; i++) {
+        const bitNum = 15 - i;
+        const isTop3 = bitNum >= 13;
+        stripHtml += `
+          <div class="bit-cell ${isTop3 ? "top3" : ""}">
+            <div class="bit-name">A${bitNum}</div>
+            <div class="bit-val">${bin[i]}</div>
+          </div>`;
+      }
+      document.getElementById("bitStrip").innerHTML = stripHtml;
+
+      const idx = (val >> 13) & 0x07;
+      const dev = DEVICES[idx];
+      const offsetHex = (val & 0x1FFF).toString(16).toUpperCase().padStart(4, "0");
+
+      document.getElementById("decodeResult").innerHTML = `
+        <strong>Decoded Address $${clean}:</strong> Top 3 bits <code>A15:A13 = ${bin.slice(0, 3)}</code> (decimal <strong>${idx}</strong>) &rarr;
+        Asserts <strong><code>${dev.out} = 0</code></strong> during &Phi;2 (${dev.range}).<br />
+        <strong>Active Device:</strong> ${dev.name} &bull; <strong>Internal Chip Offset (A12–A0):</strong> <code>$${offsetHex}</code><br />
+        <span style="color:#475569;font-size:0.88rem;">${dev.detail}</span>
+      `;
+    }
+
+    document.getElementById("decodeBtn").addEventListener("click", () => {
+      decodeHex(document.getElementById("hexInput").value);
+    });
+
+    document.querySelectorAll(".preset-btns button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        decodeHex(btn.dataset.addr);
+      });
+    });
+
+    decodeHex("8001");
+  </script>
+</body>
+</html>

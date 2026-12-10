@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Part 1 Study Notes &amp; Flowcharts | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    h3 { color: var(--primary); font-size: 1.1rem; margin: 1.15rem 0 0.45rem; }
+    p { margin-bottom: 0.9rem; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.45rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    tr:nth-child(even) { background: #f8fafc; }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html" style="color:#ffffff;font-weight:700;">Part 1 Simulator</a>
+      <a href="part1-notes.html" style="color:#38bdf8;font-weight:700;">Part 1 Study Notes</a>
+      <a href="part2.html">Part 2: JSR / RTS</a>
+      <a href="part3.html">Part 3: BRK / RTI</a>
+      <a href="part4.html">Part 4: Indexing &amp; Branches</a>
+      <a href="part5.html">Part 5: Reset &amp; I/O</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Lecture &amp; Lab Companion Notes</span>
+      <h1>MOS 6502 Registers, V-Notched ALU &amp; Page 1 Stack Study Guide</h1>
+      <p>Microarchitectural notes, cycle breakdowns, and execution flowcharts supporting Simulator Part 1.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1: IMPLIED & ZERO-PAGE ALU OPERATIONS -->
+    <section>
+      <h2>1. Implied Register Operations (<code>INX</code>) &amp; Zero-Page ALU Math (<code>ADC $10</code>)</h2>
+      <p>Every instruction on the MOS 6502 requires a minimum of <strong>2 clock cycles</strong> because the external bus interface never idles—even when an instruction takes no external operand bytes.</p>
+      <ul>
+        <li><strong><code>INX</code> (Increment Index X — 2 Cycles):</strong> In Cycle 1, the CPU fetches opcode <code>$E8</code> from <code>PC</code> and increments <code>PC</code>. In Cycle 2, because <code>INX</code> is a 1-byte implied instruction, the CPU executes a <strong>dummy read</strong> at <code>PC + 1</code> (discarding the fetched byte without incrementing <code>PC</code>) while routing <code>X</code> through the V-notched ALU to compute <code>X + 1</code> and update flags <code>N</code> and <code>Z</code>.</li>
+        <li><strong><code>ADC $10</code> (Add Memory to Accumulator with Carry — 3 Cycles):</strong> Zero-Page addressing assumes the high address byte is fixed at <code>$00</code>, saving an entire clock cycle compared to 16-bit Absolute addressing (<code>ADC $0010</code>, 4 cycles). In Cycle 3, <code>$0010</code> is placed on <code>AB0–AB15</code>, memory data enters the ALU's B-Input Register while <code>A</code> enters the A-Input Register, and the sum <code>A + M + C</code> updates <code>A</code> and flags <code>N, V, Z, C</code>.</li>
+      </ul>
+
+      <div class="callout">
+        <strong>Flag Behavior Reminder:</strong> Unlike <code>ADC</code>, register increment/decrement instructions (<code>INX</code>, <code>INY</code>, <code>DEX</code>, <code>DEY</code>) and stack pull instructions (<code>PLA</code>) affect <strong>only</strong> the Negative (<code>N</code>) and Zero (<code>Z</code>) flags—they never alter the Carry (<code>C</code>) or Overflow (<code>V</code>) flags.
+      </div>
+    </section>
+
+    <!-- SECTION 2: PAGE 1 HARDWARE STACK -->
+    <section>
+      <h2>2. Empty-Descending Stack Mechanics: <code>PHA</code> (3 Cycles) vs. <code>PLA</code> (4 Cycles)</h2>
+      <p>The MOS 6502 implements an 8-bit Stack Pointer (<code>SP</code>) whose upper address byte is hardwired in silicon to <strong>Page 1 (<code>$0100–$01FF</code>)</strong>. It operates as an <strong>empty-descending stack</strong>, meaning <code>SP</code> always points to the next free (empty) slot below the top item, and grows downward toward <code>$0100</code>.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Instruction</th>
+            <th>Cycles</th>
+            <th>Bus &amp; Stack Pointer Sequence</th>
+            <th>Why the Cycle Count Differs</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>PHA</code> (Push A)</td>
+            <td><strong>3 Cycles</strong></td>
+            <td>
+              <strong>T1:</strong> Fetch <code>$48</code><br />
+              <strong>T2:</strong> Dummy read <code>PC+1</code>; load <code>$0100+SP</code> into Address Buffer<br />
+              <strong>T3:</strong> Write <code>A</code> to <code>$0100+SP</code> (<code>R/W=0</code>); post-decrement <code>SP &larr; SP - 1</code>
+            </td>
+            <td><code>SP</code> already points to the empty target address, so the write happens immediately in Cycle 3 while the ALU decrements <code>SP</code> in parallel.</td>
+          </tr>
+          <tr>
+            <td><code>PLA</code> (Pull A)</td>
+            <td><strong>4 Cycles</strong></td>
+            <td>
+              <strong>T1:</strong> Fetch <code>$68</code><br />
+              <strong>T2:</strong> Dummy read <code>PC+1</code>; load <code>$0100+SP</code> into Address Buffer<br />
+              <strong>T3:</strong> Dummy read at empty slot <code>$0100+SP</code>; pre-increment <code>SP &larr; SP + 1</code><br />
+              <strong>T4:</strong> Read valid byte from <code>$0100+SP</code> into <code>A</code>; update <code>N, Z</code>
+            </td>
+            <td>Because <code>SP</code> points to an <em>empty</em> slot, the ALU must spend Cycle 3 incrementing <code>SP</code> before the valid byte can be read in Cycle 4.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3: VECTOR FLOWCHART -->
+    <section>
+      <h2>3. Execution Flowchart: ALU Operations &amp; Page 1 Stack Transfers</h2>
+      <p>The flowchart below contrasts the bus and ALU timing paths for Implied/Zero-Page ALU operations against <code>PHA</code> and <code>PLA</code> stack transfers.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 880 510" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 Part 1 Execution Flowchart">
+          <defs>
+            <marker id="fc1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+          </defs>
+
+          <rect x="8" y="8" width="864" height="494" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="24" y="34" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0f2942">FLOWCHART: PART 1 ALU &amp; PAGE 1 STACK EXECUTION PATHS</text>
+
+          <!-- Start Node -->
+          <rect x="295" y="52" width="290" height="44" rx="22" fill="#0f2942" />
+          <text x="440" y="79" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">Cycle 1: Fetch Opcode at PC (SYNC = 1)</text>
+
+          <line x1="440" y1="96" x2="440" y2="128" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+
+          <!-- Three-way Branch Bar -->
+          <line x1="150" y1="128" x2="730" y2="128" stroke="#0f2942" stroke-width="2" />
+          <line x1="150" y1="128" x2="150" y2="158" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+          <line x1="440" y1="128" x2="440" y2="158" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+          <line x1="730" y1="128" x2="730" y2="158" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+
+          <!-- Column 1: INX -->
+          <rect x="30" y="160" width="240" height="60" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="150" y="183" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">INX ($E8 — Implied)</text>
+          <text x="150" y="201" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#0369a1">T2: Dummy Read PC+1; ALU X+1</text>
+
+          <line x1="150" y1="220" x2="150" y2="385" stroke="#0284c7" stroke-width="2" />
+
+          <!-- Column 2: ADC $10 -->
+          <rect x="315" y="160" width="250" height="60" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="440" y="183" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#92400e">ADC $10 ($65 — Zero Page)</text>
+          <text x="440" y="201" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#78350f">T2: Fetch ADL ($10) from PC+1</text>
+
+          <line x1="440" y1="220" x2="440" y2="252" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+
+          <rect x="315" y="254" width="250" height="72" rx="6" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+          <text x="440" y="277" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">T3: Read Effective Addr $0010</text>
+          <text x="440" y="295" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">V-Notched ALU computes A + M + C;</text>
+          <text x="440" y="311" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">Update A &amp; Flags (N, V, Z, C)</text>
+
+          <line x1="440" y1="326" x2="440" y2="385" stroke="#d97706" stroke-width="2" />
+
+          <!-- Column 3: PHA / PLA -->
+          <rect x="605" y="160" width="250" height="56" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
+          <text x="730" y="182" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#15803d">PHA / PLA (Page 1 Stack)</text>
+          <text x="730" y="200" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#166534">T2: Dummy Read PC+1; Addr=$0100+SP</text>
+
+          <line x1="730" y1="216" x2="730" y2="248" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+
+          <rect x="605" y="250" width="250" height="96" rx="6" fill="#ffffff" stroke="#15803d" stroke-width="2" />
+          <text x="730" y="272" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#be123c">PHA T3: Write A (R/W=0); SP--</text>
+          <text x="730" y="292" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#0369a1">PLA T3: Dummy Read; SP++</text>
+          <text x="730" y="312" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" fill="#0369a1">PLA T4: Read $0100+SP &rarr; A</text>
+          <text x="730" y="332" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">Update Flags N &amp; Z</text>
+
+          <line x1="730" y1="346" x2="730" y2="385" stroke="#15803d" stroke-width="2" />
+
+          <!-- Merge Bar -->
+          <line x1="150" y1="385" x2="730" y2="385" stroke="#0f2942" stroke-width="2" />
+          <line x1="440" y1="385" x2="440" y2="422" stroke="#0f2942" stroke-width="2" marker-end="url(#fc1)" />
+
+          <rect x="285" y="424" width="310" height="44" rx="22" fill="#0f2942" />
+          <text x="440" y="451" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">Fetch Next Opcode at PC (SYNC = 1)</text>
+        </svg>
+        <p class="caption">Figure 1: Cycle-accurate execution paths for INX (2 cycles), Zero-Page ADC $10 (3 cycles), PHA (3 cycles), and PLA (4 cycles).</p>
+      </div>
+    </section>
+
+  </main>
+
+</body>
+</html>

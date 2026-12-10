@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 HND Lab Workbook &amp; Logbook Exercises | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 0.9rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.96rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.3rem;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 2px solid var(--bg);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    h2 a {
+      font-size: 0.85rem;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 0.25rem 0.65rem;
+      border-radius: 4px;
+      text-decoration: none;
+    }
+    p { margin-bottom: 0.85rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.36rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .student-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    .student-meta input {
+      width: 100%;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      margin-top: 0.25rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.7rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    td input {
+      width: 100%;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88rem;
+    }
+    .q-block {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+      margin-top: 0.85rem;
+    }
+    .q-block label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+    .q-block input[type="text"], .q-block textarea {
+      width: 100%;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+    .ans-key {
+      display: none;
+      margin-top: 0.6rem;
+      padding: 0.65rem 0.85rem;
+      background: #dcfce7;
+      border-left: 4px solid #15803d;
+      color: #14532d;
+      font-size: 0.88rem;
+      border-radius: 0 4px 4px 0;
+    }
+    .toolbar {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.65rem 1.2rem;
+      border-radius: 5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.sec { background: var(--primary); }
+    @media print {
+      nav.top-nav, .toolbar { display: none !important; }
+      section { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1</a>
+      <a href="part2.html">Part 2</a>
+      <a href="part3.html">Part 3</a>
+      <a href="part4.html">Part 4</a>
+      <a href="part5.html">Part 5</a>
+      <a href="opcodes-notes.html">56 Opcodes</a>
+      <a href="memory-map-notes.html">Memory Map</a>
+      <a href="lab-worksheet.html" style="color:#ffffff;font-weight:700;">Lab Workbook</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Assessed Practical Logbook</span>
+      <h1>MOS 6502 Microarchitecture &amp; Bus Timing Laboratory Workbook</h1>
+      <p>Complete Tasks 1–5 using the interactive simulators and reference guides. Record bus values, register states, and timing observations, then verify or print for your HND portfolio.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <section>
+      <h2>Student Logbook Details</h2>
+      <div class="student-meta">
+        <div><label><strong>Student Name:</strong><input type="text" placeholder="Enter full name" /></label></div>
+        <div><label><strong>Student ID / Matriculation:</strong><input type="text" placeholder="e.g., HND-EE-2026" /></label></div>
+        <div><label><strong>Date / Lab Group:</strong><input type="text" placeholder="DD/MM/YYYY" /></label></div>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="toggleAnswers">Show / Hide Model Answers</button>
+        <button type="button" class="sec" onclick="window.print()">Print / Save Logbook as PDF</button>
+      </div>
+    </section>
+
+    <!-- TASK 1 -->
+    <section>
+      <h2>Task 1: Registers, V-Notched ALU &amp; Stack Operations <a href="part1.html" target="_blank">Open Part 1 Simulator &rarr;</a></h2>
+      <p>Run <code>ADC $10</code> and <code>PLA</code> in <strong>Simulator Part 1</strong> while monitoring the V-notched ALU and Logic Analyzer.</p>
+      <table>
+        <thead>
+          <tr><th>Instruction</th><th>Total Cycles</th><th>Effective Data Address</th><th>R/W State in Final Cycle</th><th>Flags Affected</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>INX</code></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td></tr>
+          <tr><td><code>ADC $10</code></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td></tr>
+          <tr><td><code>PLA</code></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td><td><input type="text" placeholder="?" /></td></tr>
+        </tbody>
+      </table>
+      <div class="q-block">
+        <label>1.1 Explain why <code>PLA</code> requires 4 clock cycles whereas <code>PHA</code> only requires 3 clock cycles:</label>
+        <textarea rows="2" placeholder="Record your hardware explanation..."></textarea>
+        <div class="ans-key"><strong>Model Answer:</strong> INX: 2 cycles, dummy read at PC+1, R/W=1, Flags N &amp; Z. ADC $10: 3 cycles, $0010, R/W=1, Flags N,V,Z,C. PLA: 4 cycles, $0100+SP, R/W=1, Flags N &amp; Z. PLA needs an extra Cycle 3 dummy read while the ALU pre-increments the empty-descending Stack Pointer (SP+1) before reading the byte in Cycle 4.</div>
+      </div>
+    </section>
+
+    <!-- TASK 2 -->
+    <section>
+      <h2>Task 2: Subroutine Call &amp; Return Stack Frames <a href="part2.html" target="_blank">Open Part 2 Simulator &rarr;</a></h2>
+      <p>Step through <code>JSR $0300</code> (stored at <code>$0200–$0202</code>) and <code>RTS</code> in <strong>Simulator Part 2</strong>.</p>
+      <div class="q-block">
+        <label>2.1 What 16-bit value is written onto Page 1 during Cycles 4 and 5 of <code>JSR $0300</code>, and why does <code>RTS</code> need Cycle 6?</label>
+        <textarea rows="2" placeholder="Record the stacked bytes and Cycle 6 operation..."></textarea>
+        <div class="ans-key"><strong>Model Answer:</strong> JSR pushes $0202 (PCH=$02 in Cycle 4, PCL=$02 in Cycle 5), which is return_address &minus; 1 (the address of JSR's third byte). Therefore, after RTS pulls $0202 in Cycles 4–5, it uses Cycle 6 to execute PC &larr; PC + 1 ($0203) so execution resumes at the next instruction.</div>
+      </div>
+    </section>
+
+    <!-- TASK 3 -->
+    <section>
+      <h2>Task 3: Interrupts, Status Stacking &amp; Hardware Vectors <a href="part3.html" target="_blank">Open Part 3 Simulator &rarr;</a></h2>
+      <p>Step through <code>BRK</code> and <code>RTI</code> in <strong>Simulator Part 3</strong>.</p>
+      <div class="q-block">
+        <label>3.1 Which memory addresses supply the ISR vector for <code>BRK</code> / <code>/IRQ</code>, and what is the value of bit 4 (<code>B</code>) pushed onto the stack during <code>BRK</code>?</label>
+        <textarea rows="2" placeholder="Enter vector addresses and B-flag state..."></textarea>
+        <div class="ans-key"><strong>Model Answer:</strong> Vector addresses $FFFE (low byte) and $FFFF (high byte). During Cycle 5 of BRK, bit 4 (B) is synthesized as 1 onto the data bus (whereas hardware /IRQ pushes B = 0), and the CPU sets Interrupt Disable (I = 1).</div>
+      </div>
+    </section>
+
+    <!-- TASK 4 -->
+    <section>
+      <h2>Task 4: Indexed Addressing &amp; Conditional Branch Timing <a href="part4.html" target="_blank">Open Part 4 Simulator &rarr;</a></h2>
+      <p>Compare Scenarios 1–5 in <strong>Simulator Part 4</strong>.</p>
+      <div class="q-block">
+        <label>4.1 In <code>LDA $10F0,X</code> with <code>X = $20</code>, what unadjusted address appears on <code>AB0–AB15</code> during Cycle 4, and what is the final effective address in Cycle 5?</label>
+        <textarea rows="2" placeholder="Enter Cycle 4 dummy address and Cycle 5 effective address..."></textarea>
+        <div class="ans-key"><strong>Model Answer:</strong> Cycle 4 places unadjusted $1010 on the address bus (performing a dummy read while the ALU adds +1 to BAH), and Cycle 5 reads the true effective address $1110.</div>
+      </div>
+    </section>
+
+    <!-- TASK 5 -->
+    <section>
+      <h2>Task 5: Cold-Boot Reset (/RES) &amp; 74LS138 I/O Decoding <a href="part5.html" target="_blank">Open Part 5 Simulator &rarr;</a></h2>
+      <p>Combine observations from <strong>Simulator Part 5</strong> and the <strong>74LS138 Memory Map Guide</strong>.</p>
+      <div class="q-block">
+        <label>5.1 During <code>STA $8000</code>, state the logic levels on <code>A15:A13</code>, the active 74LS138 output line, the <code>R/W</code> control line, and why <code>&Phi;2</code> is gated into pin <code>G1</code>:</label>
+        <textarea rows="2" placeholder="Record A15:A13, /Y output, R/W state, and G1 timing reason..."></textarea>
+        <div class="ans-key"><strong>Model Answer:</strong> A15:A13 = 100 (binary 4), asserting /Y4 = 0 (/CS_VIA active) while R/W = 0 (Write). Gating G1 with &Phi;2 keeps all chip selects HIGH (inactive) while address lines transition during &Phi;1, preventing spurious writes.</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    document.getElementById("toggleAnswers").addEventListener("click", () => {
+      document.querySelectorAll(".ans-key").forEach((el) => {
+        el.style.display = el.style.display === "block" ? "none" : "block";
+      });
+    });
+  </script>
+</body>
+</html>

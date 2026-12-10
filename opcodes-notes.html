@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Complete Assembly Language Opcode Reference | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.8rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    p { margin-bottom: 0.9rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+
+    /* Search & Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+      padding: 0.9rem 1rem;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .filter-bar input {
+      flex: 1;
+      min-width: 240px;
+      padding: 0.55rem 0.85rem;
+      border: 1px solid #94a3b8;
+      border-radius: 5px;
+      font-size: 0.95rem;
+    }
+    .legend-notes {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* Alternating Opcode Cards */
+    .opcode-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.15s;
+    }
+    .opcode-card:hover {
+      border-color: var(--accent);
+    }
+    .opcode-card.alt-even {
+      background-color: #ffffff;
+      border-left: 6px solid #0f2942;
+    }
+    .opcode-card.alt-odd {
+      background-color: #eef6ff;
+      border-left: 6px solid #0284c7;
+    }
+    .opcode-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .mnem-badge {
+      display: inline-block;
+      background: #0f2942;
+      color: #ffffff;
+      font-family: "Consolas", monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 0.25rem 0.7rem;
+      border-radius: 5px;
+      margin-right: 0.6rem;
+    }
+    .alt-odd .mnem-badge {
+      background: #0284c7;
+    }
+    .mnem-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .mnem-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.86rem;
+    }
+    .op-pill, .flag-pill {
+      background: rgba(255,255,255,0.85);
+      border: 1px solid var(--border);
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+    }
+
+    table.mode-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: rgba(255,255,255,0.85);
+    }
+    table.mode-table th, table.mode-table td {
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.7rem;
+      text-align: left;
+    }
+    table.mode-table th {
+      background: #334155;
+      color: #ffffff;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1: ALU &amp; Stack</a>
+      <a href="part2.html">Part 2: JSR / RTS</a>
+      <a href="part3.html">Part 3: BRK / RTI</a>
+      <a href="part4.html">Part 4: Indexing &amp; Branches</a>
+      <a href="part5.html">Part 5: Reset &amp; I/O</a>
+      <a href="opcodes-notes.html" style="color:#ffffff;font-weight:700;">6502 Opcode Reference</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Complete Instruction Set Reference</span>
+      <h1>MOS 6502 Assembly Language Opcodes &amp; Addressing Modes (All 56 Mnemonics)</h1>
+      <p>Complete reference for all 151 official NMOS 6502 opcodes across 56 instructions, complete with Status Register bit layouts, shift/rotate vector diagrams, addressing mode formation schematics, and cycle timings.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- VECTOR DIAGRAMS SECTION -->
+    <section>
+      <h2>1. Architectural Diagrams: Status Register, Shift/Rotate Logic &amp; Addressing Modes</h2>
+      <p>Before coding in 6502 assembly, verify how instructions modify the 8-bit <strong>Processor Status Register (P)</strong>, how bit-manipulation instructions route through the Carry flag (<code>C</code>), and how the 13 addressing modes compute effective 16-bit memory addresses.</p>
+
+      <!-- SVG 1: Status Register & Shift/Rotate Operations -->
+      <div class="svg-wrap">
+        <svg viewBox="0 0 900 325" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 Status Register and Shift Rotate Vector Diagrams">
+          <defs>
+            <marker id="arrOp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+            <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c" />
+            </marker>
+          </defs>
+
+          <rect x="6" y="6" width="888" height="313" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="22" y="30" font-family="sans-serif" font-size="13.5" font-weight="bold" fill="#0f2942">A. PROCESSOR STATUS REGISTER (P) BIT LAYOUT &amp; B. SHIFT / ROTATE DATA PATHS</text>
+
+          <!-- Status Register Bit Boxes -->
+          <g transform="translate(85, 48)">
+            <rect x="0" y="0" width="90" height="48" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8" />
+            <text x="45" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#be123c">Bit 7: N</text>
+            <text x="45" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#881337">Negative</text>
+
+            <rect x="90" y="0" width="90" height="48" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="135" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#92400e">Bit 6: V</text>
+            <text x="135" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#78350f">Overflow</text>
+
+            <rect x="180" y="0" width="90" height="48" fill="#e2e8f0" stroke="#64748b" stroke-width="1.8" />
+            <text x="225" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#475569">Bit 5: -</text>
+            <text x="225" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#475569">Unused (1)</text>
+
+            <rect x="270" y="0" width="90" height="48" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.8" />
+            <text x="315" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#6b21a8">Bit 4: B</text>
+            <text x="315" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#581c87">Break (BRK)</text>
+
+            <rect x="360" y="0" width="90" height="48" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+            <text x="405" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#0369a1">Bit 3: D</text>
+            <text x="405" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#0c4a6e">Decimal BCD</text>
+
+            <rect x="450" y="0" width="90" height="48" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="495" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#92400e">Bit 2: I</text>
+            <text x="495" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#78350f">IRQ Disable</text>
+
+            <rect x="540" y="0" width="90" height="48" fill="#dcfce7" stroke="#15803d" stroke-width="1.8" />
+            <text x="585" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#15803d">Bit 1: Z</text>
+            <text x="585" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#14532d">Zero Result</text>
+
+            <rect x="630" y="0" width="90" height="48" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8" />
+            <text x="675" y="21" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#be123c">Bit 0: C</text>
+            <text x="675" y="38" font-family="sans-serif" font-size="10" text-anchor="middle" fill="#881337">Carry Flag</text>
+          </g>
+
+          <!-- Shift & Rotate Diagrams (4 Quadrants) -->
+          <!-- ASL -->
+          <rect x="28" y="118" width="405" height="82" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="42" y="138" font-family="sans-serif" font-size="11.5" font-weight="bold" fill="#0f2942">ASL (Arithmetic Shift Left): Multiply by 2</text>
+          <rect x="52" y="152" width="36" height="32" rx="4" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8" />
+          <text x="70" y="173" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#be123c">C</text>
+          <line x1="138" y1="168" x2="92" y2="168" stroke="#be123c" stroke-width="2" marker-end="url(#arrRed)" />
+          <rect x="140" y="152" width="180" height="32" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+          <text x="230" y="173" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">b7 b6 b5 b4 b3 b2 b1 b0</text>
+          <line x1="366" y1="168" x2="324" y2="168" stroke="#0f2942" stroke-width="2" marker-end="url(#arrOp)" />
+          <rect x="368" y="152" width="36" height="32" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
+          <text x="386" y="173" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#0f2942">0</text>
+
+          <!-- LSR -->
+          <rect x="462" y="118" width="410" height="82" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="476" y="138" font-family="sans-serif" font-size="11.5" font-weight="bold" fill="#0f2942">LSR (Logical Shift Right): Unsigned Divide by 2</text>
+          <rect x="486" y="152" width="36" height="32" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
+          <text x="504" y="173" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#0f2942">0</text>
+          <line x1="522" y1="168" x2="566" y2="168" stroke="#0f2942" stroke-width="2" marker-end="url(#arrOp)" />
+          <rect x="570" y="152" width="180" height="32" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+          <text x="660" y="173" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">b7 b6 b5 b4 b3 b2 b1 b0</text>
+          <line x1="750" y1="168" x2="796" y2="168" stroke="#be123c" stroke-width="2" marker-end="url(#arrRed)" />
+          <rect x="800" y="152" width="36" height="32" rx="4" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8" />
+          <text x="818" y="173" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#be123c">C</text>
+
+          <!-- ROL -->
+          <rect x="28" y="214" width="405" height="90" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="42" y="234" font-family="sans-serif" font-size="11.5" font-weight="bold" fill="#0f2942">ROL (Rotate Left through Carry — 9-Bit Ring)</text>
+          <rect x="52" y="246" width="36" height="32" rx="4" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8" />
+          <text x="70" y="267" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#be123c">C</text>
+          <line x1="138" y1="262" x2="92" y2="262" stroke="#be123c" stroke-width="2" marker-end="url(#arrRed)" />
+          <rect x="140" y="246" width="180" height="32" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+          <text x="230" y="267" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">b7 b6 b5 b4 b3 b2 b1 b0</text>
+          <path d="M 70 278 L 70 294 L 365 294 L 365 262 L 324 262" fill="none" stroke="#be123c" stroke-width="1.8" marker-end="url(#arrRed)" />
+
+          <!-- ROR -->
+          <rect x="462" y="214" width="410" height="90" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="476" y="234" font-family="sans-serif" font-size="11.5" font-weight="bold" fill="#0f2942">ROR (Rotate Right through Carry — 9-Bit Ring)</text>
+          <rect x="570" y="246" width="180" height="32" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+          <text x="660" y="267" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">b7 b6 b5 b4 b3 b2 b1 b0</text>
+          <line x1="750" y1="262" x2="796" y2="262" stroke="#be123c" stroke-width="2" marker-end="url(#arrRed)" />
+          <rect x="800" y="246" width="36" height="32" rx="4" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8" />
+          <text x="818" y="267" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle" fill="#be123c">C</text>
+          <path d="M 818 278 L 818 294 L 525 294 L 525 262 L 566 262" fill="none" stroke="#be123c" stroke-width="1.8" marker-end="url(#arrRed)" />
+        </svg>
+        <p class="caption">Figure 1: Processor Status Register (P) bit definitions and 9-bit Carry-coupled shift/rotate data paths (ASL, LSR, ROL, ROR).</p>
+      </div>
+
+      <!-- SVG 2: Addressing Modes Pointer Formation -->
+      <div class="svg-wrap">
+        <svg viewBox="0 0 900 265" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 Indirect Indexed vs Indexed Indirect Addressing Diagram">
+          <defs>
+            <marker id="arrAddr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+            </marker>
+          </defs>
+          <rect x="6" y="6" width="888" height="253" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="22" y="30" font-family="sans-serif" font-size="13.5" font-weight="bold" fill="#0f2942">C. INDIRECT ADDRESSING MODES: PRE-INDEXED ($44,X) VS. POST-INDEXED ($44),Y</text>
+
+          <!-- Left: (Indirect,X) -->
+          <rect x="24" y="48" width="415" height="196" rx="6" fill="#ffffff" stroke="#0f2942" stroke-width="1.8" />
+          <text x="231" y="70" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">Indexed Indirect: LDA ($44,X) — Pre-Indexed Table of Pointers</text>
+          <rect x="44" y="88" width="115" height="44" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
+          <text x="101" y="107" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">ZP Base $44</text>
+          <text x="101" y="123" font-family="monospace" font-size="11" text-anchor="middle" fill="#0369a1">+ Index X ($02)</text>
+          <line x1="159" y1="110" x2="195" y2="110" stroke="#0284c7" stroke-width="2" marker-end="url(#arrAddr)" />
+
+          <rect x="198" y="84" width="105" height="54" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+          <text x="250" y="104" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#92400e">ZP $0046: $00</text>
+          <text x="250" y="122" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#92400e">ZP $0047: $20</text>
+          <line x1="303" y1="110" x2="335" y2="110" stroke="#0284c7" stroke-width="2" marker-end="url(#arrAddr)" />
+
+          <rect x="338" y="88" width="84" height="44" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" />
+          <text x="380" y="107" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#15803d">Target</text>
+          <text x="380" y="123" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#15803d">$2000</text>
+          <text x="231" y="172" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">1. Adds X to Zero-Page offset (wraps inside Page 0: ($44+X) &amp; $FF).</text>
+          <text x="231" y="190" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">2. Fetches 16-bit pointer ($2000) from Page 0 and loads data.</text>
+          <text x="231" y="216" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#0f2942">Always 6 Cycles (No page-crossing penalty)</text>
+
+          <!-- Right: (Indirect),Y -->
+          <rect x="460" y="48" width="416" height="196" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="1.8" />
+          <text x="668" y="70" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0284c7">Indirect Indexed: LDA ($44),Y — Post-Indexed Array Pointer</text>
+          <rect x="476" y="84" width="112" height="54" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+          <text x="532" y="104" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#92400e">ZP $0044: $00</text>
+          <text x="532" y="122" font-family="monospace" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#92400e">ZP $0045: $20</text>
+          <line x1="588" y1="110" x2="618" y2="110" stroke="#0284c7" stroke-width="2" marker-end="url(#arrAddr)" />
+
+          <rect x="621" y="88" width="116" height="44" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
+          <text x="679" y="107" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#0f2942">Base $2000</text>
+          <text x="679" y="123" font-family="monospace" font-size="11" text-anchor="middle" fill="#0369a1">+ Index Y ($05)</text>
+          <line x1="737" y1="110" x2="768" y2="110" stroke="#0284c7" stroke-width="2" marker-end="url(#arrAddr)" />
+
+          <rect x="771" y="88" width="88" height="44" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5" />
+          <text x="815" y="107" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#15803d">Target</text>
+          <text x="815" y="123" font-family="monospace" font-size="11" font-weight="bold" text-anchor="middle" fill="#15803d">$2005</text>
+          <text x="668" y="172" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">1. Fetches 16-bit Base Pointer ($2000) directly from ZP $44/$45.</text>
+          <text x="668" y="190" font-family="sans-serif" font-size="10.5" text-anchor="middle" fill="#475569">2. Adds Y register to the 16-bit Base Pointer ($2000 + Y).</text>
+          <text x="668" y="216" font-family="sans-serif" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#be123c">5 Cycles (+1 Cycle = 6 if Base + Y crosses page)</text>
+        </svg>
+        <p class="caption">Figure 2: Comparison between Pre-Indexed Indirect ($44,X) and Post-Indexed Indirect ($44),Y pointer resolution.</p>
+      </div>
+    </section>
+
+    <!-- COMPLETE OPCODE DIRECTORY -->
+    <section>
+      <h2>2. Complete MOS 6502 Instruction Set Directory (56 Mnemonics)</h2>
+      <div class="filter-bar">
+        <label for="searchBox"><strong>Filter Opcodes:</strong></label>
+        <input type="text" id="searchBox" placeholder="Type mnemonic (e.g., LDA, ADC, JSR, BNE) or description..." />
+        <span id="countLabel" style="font-size:0.88rem;font-weight:600;color:#0f2942;">Showing all 56 instructions</span>
+      </div>
+      <p class="legend-notes">
+        <strong>Cycle Timing Key:</strong> <code>*</code> Add +1 cycle if indexing crosses a 256-byte page boundary. &nbsp;|&nbsp;
+        <code>**</code> Branch timing: <strong>2 cycles</strong> if not taken; <strong>3 cycles</strong> if taken on the same page; <strong>4 cycles</strong> if taken across a page boundary.
+      </p>
+
+      <div id="opcodeList">
+        
+    <article class="opcode-card alt-even" data-mnem="adc" data-title="add memory to accumulator with carry">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">ADC</span>
+          <span class="mnem-title">Add Memory to Accumulator with Carry</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A + M + C → A, C</code></span>
+          <span class="flag-pill">Flags: <strong>N V Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>ADC #$44</code></td><td><strong>$69</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>ADC $44</code></td><td><strong>$65</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>ADC $44,X</code></td><td><strong>$75</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>ADC $4400</code></td><td><strong>$6D</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>ADC $4400,X</code></td><td><strong>$7D</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>ADC $4400,Y</code></td><td><strong>$79</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>ADC ($44,X)</code></td><td><strong>$61</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>ADC ($44),Y</code></td><td><strong>$71</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="and" data-title="logical and memory with accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">AND</span>
+          <span class="mnem-title">Logical AND Memory with Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A ∧ M → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>AND #$44</code></td><td><strong>$29</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>AND $44</code></td><td><strong>$25</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>AND $44,X</code></td><td><strong>$35</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>AND $4400</code></td><td><strong>$2D</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>AND $4400,X</code></td><td><strong>$3D</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>AND $4400,Y</code></td><td><strong>$39</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>AND ($44,X)</code></td><td><strong>$21</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>AND ($44),Y</code></td><td><strong>$31</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="asl" data-title="arithmetic shift left one bit (memory or a)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">ASL</span>
+          <span class="mnem-title">Arithmetic Shift Left One Bit (Memory or A)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>C ← [76543210] ← 0</code></span>
+          <span class="flag-pill">Flags: <strong>N Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Accumulator</td><td><code>ASL A</code></td><td><strong>$0A</strong></td><td>1</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>ASL $44</code></td><td><strong>$06</strong></td><td>2</td><td>5</td></tr>
+<tr><td>Zero Page,X</td><td><code>ASL $44,X</code></td><td><strong>$16</strong></td><td>2</td><td>6</td></tr>
+<tr><td>Absolute</td><td><code>ASL $4400</code></td><td><strong>$0E</strong></td><td>3</td><td>6</td></tr>
+<tr><td>Absolute,X</td><td><code>ASL $4400,X</code></td><td><strong>$1E</strong></td><td>3</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="bcc" data-title="branch on carry clear">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BCC</span>
+          <span class="mnem-title">Branch on Carry Clear</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on C = 0</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BCC $F8</code></td><td><strong>$90</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="bcs" data-title="branch on carry set">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BCS</span>
+          <span class="mnem-title">Branch on Carry Set</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on C = 1</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BCS $F8</code></td><td><strong>$B0</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="beq" data-title="branch on result zero">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BEQ</span>
+          <span class="mnem-title">Branch on Result Zero</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on Z = 1</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BEQ $F8</code></td><td><strong>$F0</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="bit" data-title="test bits in memory with accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BIT</span>
+          <span class="mnem-title">Test Bits in Memory with Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A ∧ M, M7 → N, M6 → V</code></span>
+          <span class="flag-pill">Flags: <strong>N V Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Zero Page</td><td><code>BIT $44</code></td><td><strong>$24</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Absolute</td><td><code>BIT $4400</code></td><td><strong>$2C</strong></td><td>3</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="bmi" data-title="branch on result minus (negative)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BMI</span>
+          <span class="mnem-title">Branch on Result Minus (Negative)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on N = 1</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BMI $F8</code></td><td><strong>$30</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="bne" data-title="branch on result not zero">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BNE</span>
+          <span class="mnem-title">Branch on Result Not Zero</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on Z = 0</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BNE $F8</code></td><td><strong>$D0</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="bpl" data-title="branch on result plus (positive)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BPL</span>
+          <span class="mnem-title">Branch on Result Plus (Positive)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on N = 0</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BPL $F8</code></td><td><strong>$10</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="brk" data-title="force software break interrupt">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BRK</span>
+          <span class="mnem-title">Force Software Break Interrupt</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Push PC+2, P(B=1); PC ← ($FFFE)</code></span>
+          <span class="flag-pill">Flags: <strong>B=1, I=1</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>BRK</code></td><td><strong>$00</strong></td><td>1</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="bvc" data-title="branch on overflow clear">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BVC</span>
+          <span class="mnem-title">Branch on Overflow Clear</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on V = 0</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BVC $F8</code></td><td><strong>$50</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="bvs" data-title="branch on overflow set">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">BVS</span>
+          <span class="mnem-title">Branch on Overflow Set</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Branch on V = 1</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Relative</td><td><code>BVS $F8</code></td><td><strong>$70</strong></td><td>2</td><td>2**</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="clc" data-title="clear carry flag">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CLC</span>
+          <span class="mnem-title">Clear Carry Flag</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>0 → C</code></span>
+          <span class="flag-pill">Flags: <strong>C=0</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>CLC</code></td><td><strong>$18</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="cld" data-title="clear decimal mode (binary arithmetic)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CLD</span>
+          <span class="mnem-title">Clear Decimal Mode (Binary Arithmetic)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>0 → D</code></span>
+          <span class="flag-pill">Flags: <strong>D=0</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>CLD</code></td><td><strong>$D8</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="cli" data-title="clear interrupt disable bit (enable /irq)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CLI</span>
+          <span class="mnem-title">Clear Interrupt Disable Bit (Enable /IRQ)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>0 → I</code></span>
+          <span class="flag-pill">Flags: <strong>I=0</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>CLI</code></td><td><strong>$58</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="clv" data-title="clear overflow flag">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CLV</span>
+          <span class="mnem-title">Clear Overflow Flag</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>0 → V</code></span>
+          <span class="flag-pill">Flags: <strong>V=0</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>CLV</code></td><td><strong>$B8</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="cmp" data-title="compare memory and accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CMP</span>
+          <span class="mnem-title">Compare Memory and Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A − M (Flags Only)</code></span>
+          <span class="flag-pill">Flags: <strong>N Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>CMP #$44</code></td><td><strong>$C9</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>CMP $44</code></td><td><strong>$C5</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>CMP $44,X</code></td><td><strong>$D5</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>CMP $4400</code></td><td><strong>$CD</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>CMP $4400,X</code></td><td><strong>$DD</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>CMP $4400,Y</code></td><td><strong>$D9</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>CMP ($44,X)</code></td><td><strong>$C1</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>CMP ($44),Y</code></td><td><strong>$D1</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="cpx" data-title="compare memory and index x">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CPX</span>
+          <span class="mnem-title">Compare Memory and Index X</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>X − M (Flags Only)</code></span>
+          <span class="flag-pill">Flags: <strong>N Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>CPX #$44</code></td><td><strong>$E0</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>CPX $44</code></td><td><strong>$E4</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Absolute</td><td><code>CPX $4400</code></td><td><strong>$EC</strong></td><td>3</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="cpy" data-title="compare memory and index y">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">CPY</span>
+          <span class="mnem-title">Compare Memory and Index Y</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Y − M (Flags Only)</code></span>
+          <span class="flag-pill">Flags: <strong>N Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>CPY #$44</code></td><td><strong>$C0</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>CPY $44</code></td><td><strong>$C4</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Absolute</td><td><code>CPY $4400</code></td><td><strong>$CC</strong></td><td>3</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="dec" data-title="decrement memory by one">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">DEC</span>
+          <span class="mnem-title">Decrement Memory by One</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>M − 1 → M</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Zero Page</td><td><code>DEC $44</code></td><td><strong>$C6</strong></td><td>2</td><td>5</td></tr>
+<tr><td>Zero Page,X</td><td><code>DEC $44,X</code></td><td><strong>$D6</strong></td><td>2</td><td>6</td></tr>
+<tr><td>Absolute</td><td><code>DEC $4400</code></td><td><strong>$CE</strong></td><td>3</td><td>6</td></tr>
+<tr><td>Absolute,X</td><td><code>DEC $4400,X</code></td><td><strong>$DE</strong></td><td>3</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="dex" data-title="decrement index x by one">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">DEX</span>
+          <span class="mnem-title">Decrement Index X by One</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>X − 1 → X</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>DEX</code></td><td><strong>$CA</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="dey" data-title="decrement index y by one">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">DEY</span>
+          <span class="mnem-title">Decrement Index Y by One</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Y − 1 → Y</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>DEY</code></td><td><strong>$88</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="eor" data-title="exclusive-or memory with accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">EOR</span>
+          <span class="mnem-title">Exclusive-OR Memory with Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A ⊻ M → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>EOR #$44</code></td><td><strong>$49</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>EOR $44</code></td><td><strong>$45</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>EOR $44,X</code></td><td><strong>$55</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>EOR $4400</code></td><td><strong>$4D</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>EOR $4400,X</code></td><td><strong>$5D</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>EOR $4400,Y</code></td><td><strong>$59</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>EOR ($44,X)</code></td><td><strong>$41</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>EOR ($44),Y</code></td><td><strong>$51</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="inc" data-title="increment memory by one">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">INC</span>
+          <span class="mnem-title">Increment Memory by One</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>M + 1 → M</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Zero Page</td><td><code>INC $44</code></td><td><strong>$E6</strong></td><td>2</td><td>5</td></tr>
+<tr><td>Zero Page,X</td><td><code>INC $44,X</code></td><td><strong>$F6</strong></td><td>2</td><td>6</td></tr>
+<tr><td>Absolute</td><td><code>INC $4400</code></td><td><strong>$EE</strong></td><td>3</td><td>6</td></tr>
+<tr><td>Absolute,X</td><td><code>INC $4400,X</code></td><td><strong>$FE</strong></td><td>3</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="inx" data-title="increment index x by one">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">INX</span>
+          <span class="mnem-title">Increment Index X by One</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>X + 1 → X</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>INX</code></td><td><strong>$E8</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="iny" data-title="increment index y by one">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">INY</span>
+          <span class="mnem-title">Increment Index Y by One</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Y + 1 → Y</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>INY</code></td><td><strong>$C8</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="jmp" data-title="jump to new location">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">JMP</span>
+          <span class="mnem-title">Jump to New Location</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Operand → PC</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Absolute</td><td><code>JMP $5597</code></td><td><strong>$4C</strong></td><td>3</td><td>3</td></tr>
+<tr><td>Indirect</td><td><code>JMP ($5597)</code></td><td><strong>$6C</strong></td><td>3</td><td>5</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="jsr" data-title="jump to new location saving return address">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">JSR</span>
+          <span class="mnem-title">Jump to New Location Saving Return Address</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Push PC+2 (PC−1), Target → PC</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Absolute</td><td><code>JSR $5597</code></td><td><strong>$20</strong></td><td>3</td><td>6</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="lda" data-title="load accumulator with memory">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">LDA</span>
+          <span class="mnem-title">Load Accumulator with Memory</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>M → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>LDA #$44</code></td><td><strong>$A9</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>LDA $44</code></td><td><strong>$A5</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>LDA $44,X</code></td><td><strong>$B5</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>LDA $4400</code></td><td><strong>$AD</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>LDA $4400,X</code></td><td><strong>$BD</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>LDA $4400,Y</code></td><td><strong>$B9</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>LDA ($44,X)</code></td><td><strong>$A1</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>LDA ($44),Y</code></td><td><strong>$B1</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="ldx" data-title="load index x with memory">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">LDX</span>
+          <span class="mnem-title">Load Index X with Memory</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>M → X</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>LDX #$44</code></td><td><strong>$A2</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>LDX $44</code></td><td><strong>$A6</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,Y</td><td><code>LDX $44,Y</code></td><td><strong>$B6</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>LDX $4400</code></td><td><strong>$AE</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,Y</td><td><code>LDX $4400,Y</code></td><td><strong>$BE</strong></td><td>3</td><td>4*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="ldy" data-title="load index y with memory">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">LDY</span>
+          <span class="mnem-title">Load Index Y with Memory</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>M → Y</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>LDY #$44</code></td><td><strong>$A0</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>LDY $44</code></td><td><strong>$A4</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>LDY $44,X</code></td><td><strong>$B4</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>LDY $4400</code></td><td><strong>$AC</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>LDY $4400,X</code></td><td><strong>$BC</strong></td><td>3</td><td>4*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="lsr" data-title="logical shift right one bit (memory or a)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">LSR</span>
+          <span class="mnem-title">Logical Shift Right One Bit (Memory or A)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>0 → [76543210] → C</code></span>
+          <span class="flag-pill">Flags: <strong>N=0 Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Accumulator</td><td><code>LSR A</code></td><td><strong>$4A</strong></td><td>1</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>LSR $44</code></td><td><strong>$46</strong></td><td>2</td><td>5</td></tr>
+<tr><td>Zero Page,X</td><td><code>LSR $44,X</code></td><td><strong>$56</strong></td><td>2</td><td>6</td></tr>
+<tr><td>Absolute</td><td><code>LSR $4400</code></td><td><strong>$4E</strong></td><td>3</td><td>6</td></tr>
+<tr><td>Absolute,X</td><td><code>LSR $4400,X</code></td><td><strong>$5E</strong></td><td>3</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="nop" data-title="no operation">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">NOP</span>
+          <span class="mnem-title">No Operation</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>No Operation (PC + 1)</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>NOP</code></td><td><strong>$EA</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="ora" data-title="logical inclusive-or memory with accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">ORA</span>
+          <span class="mnem-title">Logical Inclusive-OR Memory with Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A ∨ M → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>ORA #$44</code></td><td><strong>$09</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>ORA $44</code></td><td><strong>$05</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>ORA $44,X</code></td><td><strong>$15</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>ORA $4400</code></td><td><strong>$0D</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>ORA $4400,X</code></td><td><strong>$1D</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>ORA $4400,Y</code></td><td><strong>$19</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>ORA ($44,X)</code></td><td><strong>$01</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>ORA ($44),Y</code></td><td><strong>$11</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="pha" data-title="push accumulator on stack">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">PHA</span>
+          <span class="mnem-title">Push Accumulator on Stack</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A → ($0100+SP), SP − 1 → SP</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>PHA</code></td><td><strong>$48</strong></td><td>1</td><td>3</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="php" data-title="push processor status on stack">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">PHP</span>
+          <span class="mnem-title">Push Processor Status on Stack</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>P (B=1) → ($0100+SP), SP − 1 → SP</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>PHP</code></td><td><strong>$08</strong></td><td>1</td><td>3</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="pla" data-title="pull accumulator from stack">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">PLA</span>
+          <span class="mnem-title">Pull Accumulator from Stack</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>SP + 1 → SP, ($0100+SP) → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>PLA</code></td><td><strong>$68</strong></td><td>1</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="plp" data-title="pull processor status from stack">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">PLP</span>
+          <span class="mnem-title">Pull Processor Status from Stack</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>SP + 1 → SP, ($0100+SP) → P</code></span>
+          <span class="flag-pill">Flags: <strong>N V D I Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>PLP</code></td><td><strong>$28</strong></td><td>1</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="rol" data-title="rotate one bit left (memory or a)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">ROL</span>
+          <span class="mnem-title">Rotate One Bit Left (Memory or A)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>C ← [76543210] ← C</code></span>
+          <span class="flag-pill">Flags: <strong>N Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Accumulator</td><td><code>ROL A</code></td><td><strong>$2A</strong></td><td>1</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>ROL $44</code></td><td><strong>$26</strong></td><td>2</td><td>5</td></tr>
+<tr><td>Zero Page,X</td><td><code>ROL $44,X</code></td><td><strong>$36</strong></td><td>2</td><td>6</td></tr>
+<tr><td>Absolute</td><td><code>ROL $4400</code></td><td><strong>$2E</strong></td><td>3</td><td>6</td></tr>
+<tr><td>Absolute,X</td><td><code>ROL $4400,X</code></td><td><strong>$3E</strong></td><td>3</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="ror" data-title="rotate one bit right (memory or a)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">ROR</span>
+          <span class="mnem-title">Rotate One Bit Right (Memory or A)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>C → [76543210] → C</code></span>
+          <span class="flag-pill">Flags: <strong>N Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Accumulator</td><td><code>ROR A</code></td><td><strong>$6A</strong></td><td>1</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>ROR $44</code></td><td><strong>$66</strong></td><td>2</td><td>5</td></tr>
+<tr><td>Zero Page,X</td><td><code>ROR $44,X</code></td><td><strong>$76</strong></td><td>2</td><td>6</td></tr>
+<tr><td>Absolute</td><td><code>ROR $4400</code></td><td><strong>$6E</strong></td><td>3</td><td>6</td></tr>
+<tr><td>Absolute,X</td><td><code>ROR $4400,X</code></td><td><strong>$7E</strong></td><td>3</td><td>7</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="rti" data-title="return from interrupt">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">RTI</span>
+          <span class="mnem-title">Return from Interrupt</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Pull P, Pull PCL, Pull PCH (Exact PC)</code></span>
+          <span class="flag-pill">Flags: <strong>N V D I Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>RTI</code></td><td><strong>$40</strong></td><td>1</td><td>6</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="rts" data-title="return from subroutine">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">RTS</span>
+          <span class="mnem-title">Return from Subroutine</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Pull PCL, Pull PCH, PC + 1 → PC</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>RTS</code></td><td><strong>$60</strong></td><td>1</td><td>6</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="sbc" data-title="subtract memory from accumulator with borrow">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">SBC</span>
+          <span class="mnem-title">Subtract Memory from Accumulator with Borrow</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A − M − (1−C) → A</code></span>
+          <span class="flag-pill">Flags: <strong>N V Z C</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Immediate</td><td><code>SBC #$44</code></td><td><strong>$E9</strong></td><td>2</td><td>2</td></tr>
+<tr><td>Zero Page</td><td><code>SBC $44</code></td><td><strong>$E5</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>SBC $44,X</code></td><td><strong>$F5</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>SBC $4400</code></td><td><strong>$ED</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>SBC $4400,X</code></td><td><strong>$FD</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>Absolute,Y</td><td><code>SBC $4400,Y</code></td><td><strong>$F9</strong></td><td>3</td><td>4*</td></tr>
+<tr><td>(Indirect,X)</td><td><code>SBC ($44,X)</code></td><td><strong>$E1</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>SBC ($44),Y</code></td><td><strong>$F1</strong></td><td>2</td><td>5*</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="sec" data-title="set carry flag">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">SEC</span>
+          <span class="mnem-title">Set Carry Flag</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>1 → C</code></span>
+          <span class="flag-pill">Flags: <strong>C=1</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>SEC</code></td><td><strong>$38</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="sed" data-title="set decimal mode (bcd arithmetic)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">SED</span>
+          <span class="mnem-title">Set Decimal Mode (BCD Arithmetic)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>1 → D</code></span>
+          <span class="flag-pill">Flags: <strong>D=1</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>SED</code></td><td><strong>$F8</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="sei" data-title="set interrupt disable status (mask /irq)">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">SEI</span>
+          <span class="mnem-title">Set Interrupt Disable Status (Mask /IRQ)</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>1 → I</code></span>
+          <span class="flag-pill">Flags: <strong>I=1</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>SEI</code></td><td><strong>$78</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="sta" data-title="store accumulator in memory">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">STA</span>
+          <span class="mnem-title">Store Accumulator in Memory</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A → M</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Zero Page</td><td><code>STA $44</code></td><td><strong>$85</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>STA $44,X</code></td><td><strong>$95</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>STA $4400</code></td><td><strong>$8D</strong></td><td>3</td><td>4</td></tr>
+<tr><td>Absolute,X</td><td><code>STA $4400,X</code></td><td><strong>$9D</strong></td><td>3</td><td>5</td></tr>
+<tr><td>Absolute,Y</td><td><code>STA $4400,Y</code></td><td><strong>$99</strong></td><td>3</td><td>5</td></tr>
+<tr><td>(Indirect,X)</td><td><code>STA ($44,X)</code></td><td><strong>$81</strong></td><td>2</td><td>6</td></tr>
+<tr><td>(Indirect),Y</td><td><code>STA ($44),Y</code></td><td><strong>$91</strong></td><td>2</td><td>6</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="stx" data-title="store index x in memory">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">STX</span>
+          <span class="mnem-title">Store Index X in Memory</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>X → M</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Zero Page</td><td><code>STX $44</code></td><td><strong>$86</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,Y</td><td><code>STX $44,Y</code></td><td><strong>$96</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>STX $4400</code></td><td><strong>$8E</strong></td><td>3</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="sty" data-title="store index y in memory">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">STY</span>
+          <span class="mnem-title">Store Index Y in Memory</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Y → M</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Zero Page</td><td><code>STY $44</code></td><td><strong>$84</strong></td><td>2</td><td>3</td></tr>
+<tr><td>Zero Page,X</td><td><code>STY $44,X</code></td><td><strong>$94</strong></td><td>2</td><td>4</td></tr>
+<tr><td>Absolute</td><td><code>STY $4400</code></td><td><strong>$8C</strong></td><td>3</td><td>4</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="tax" data-title="transfer accumulator to index x">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">TAX</span>
+          <span class="mnem-title">Transfer Accumulator to Index X</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A → X</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>TAX</code></td><td><strong>$AA</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="tay" data-title="transfer accumulator to index y">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">TAY</span>
+          <span class="mnem-title">Transfer Accumulator to Index Y</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>A → Y</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>TAY</code></td><td><strong>$A8</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="tsx" data-title="transfer stack pointer to index x">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">TSX</span>
+          <span class="mnem-title">Transfer Stack Pointer to Index X</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>SP → X</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>TSX</code></td><td><strong>$BA</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="txa" data-title="transfer index x to accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">TXA</span>
+          <span class="mnem-title">Transfer Index X to Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>X → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>TXA</code></td><td><strong>$8A</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-even" data-mnem="txs" data-title="transfer index x to stack pointer">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">TXS</span>
+          <span class="mnem-title">Transfer Index X to Stack Pointer</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>X → SP</code></span>
+          <span class="flag-pill">Flags: <strong>None</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>TXS</code></td><td><strong>$9A</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <article class="opcode-card alt-odd" data-mnem="tya" data-title="transfer index y to accumulator">
+      <div class="opcode-head">
+        <div>
+          <span class="mnem-badge">TYA</span>
+          <span class="mnem-title">Transfer Index Y to Accumulator</span>
+        </div>
+        <div class="mnem-meta">
+          <span class="op-pill">Operation: <code>Y → A</code></span>
+          <span class="flag-pill">Flags: <strong>N Z</strong></span>
+        </div>
+      </div>
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Addressing Mode</th>
+            <th>Assembly Syntax</th>
+            <th>Hex Opcode</th>
+            <th>Bytes</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Implied</td><td><code>TYA</code></td><td><strong>$98</strong></td><td>1</td><td>2</td></tr>
+        </tbody>
+      </table>
+    </article>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const searchBox = document.getElementById("searchBox");
+    const cards = Array.from(document.querySelectorAll(".opcode-card"));
+    const countLabel = document.getElementById("countLabel");
+
+    searchBox.addEventListener("input", () => {
+      const q = searchBox.value.trim().toLowerCase();
+      let visible = 0;
+      cards.forEach((card) => {
+        const match = !q || card.dataset.mnem.includes(q) || card.dataset.title.includes(q) || card.textContent.toLowerCase().includes(q);
+        card.style.display = match ? "block" : "none";
+        if (match) visible++;
+      });
+      countLabel.textContent = `Showing ${visible} of ${cards.length} instructions`;
+    });
+  </script>
+</body>
+</html>

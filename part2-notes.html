@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOS 6502 Part 2 Study Notes &amp; Flowcharts | HND Electronic Engineering</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f2942;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #1e293b;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    nav.top-nav {
+      background: #0f2942;
+      padding: 0.65rem 1.25rem;
+      border-bottom: 3px solid #0284c7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    nav.top-nav a { color: #bae6fd; text-decoration: none; font-size: 0.85rem; }
+    nav.top-nav a.home-link { color: #ffffff; font-weight: 600; font-size: 0.9rem; }
+    nav.top-nav a:hover { text-decoration: underline; }
+    .nav-links { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 2rem 1.25rem;
+      border-bottom: 4px solid var(--accent);
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.15);
+      padding: 0.2rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    header h1 { font-size: 1.75rem; margin-bottom: 0.35rem; }
+    header p { color: #cbd5e1; font-size: 0.98rem; }
+
+    main { padding: 1.5rem 1.25rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    h2 {
+      color: var(--primary);
+      font-size: 1.35rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 2px solid var(--bg);
+    }
+    h3 { color: var(--primary); font-size: 1.1rem; margin: 1.15rem 0 0.45rem; }
+    p { margin-bottom: 0.9rem; }
+    ul { margin: 0.5rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.45rem; }
+    code {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 0.1rem 0.38rem;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 0.88em;
+      color: #be123c;
+    }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 0.95rem 1.2rem;
+      margin: 1.1rem 0;
+      border-radius: 0 5px 5px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+    }
+    th { background: var(--primary); color: #fff; }
+    tr:nth-child(even) { background: #f8fafc; }
+
+    .svg-wrap {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 1rem;
+      margin: 1.25rem 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="top-nav">
+    <a href="index.html" class="home-link">&larr; Back to Course Index</a>
+    <div class="nav-links">
+      <a href="part1.html">Part 1: ALU &amp; Stack</a>
+      <a href="part2.html" style="color:#ffffff;font-weight:700;">Part 2 Simulator</a>
+      <a href="part2-notes.html" style="color:#38bdf8;font-weight:700;">Part 2 Study Notes</a>
+      <a href="part3.html">Part 3: BRK / RTI</a>
+      <a href="part4.html">Part 4: Indexing &amp; Branches</a>
+      <a href="part5.html">Part 5: Reset &amp; I/O</a>
+    </div>
+  </nav>
+
+  <header>
+    <div class="container">
+      <span class="badge">HND Electronic Engineering &bull; Lecture &amp; Lab Companion Notes</span>
+      <h1>MOS 6502 Subroutines: Endianness &amp; the PC&minus;1 Return Optimization</h1>
+      <p>Cycle-accurate breakdown of JSR ($20) and RTS ($60) stack frames supporting Simulator Part 2.</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- SECTION 1: JSR PC-1 OPTIMIZATION -->
+    <section>
+      <h2>1. Why <code>JSR</code> Pushes <code>PC &minus; 1</code> Instead of the Next Instruction Address</h2>
+      <p>A 3-byte Jump to Subroutine instruction such as <code>JSR $0300</code> (bytes <code>$20 $00 $03</code> located at <code>$0200–$0202</code>) must save a 16-bit return address on Page 1 so <code>RTS</code> can later resume execution at <code>$0203</code>. However, the MOS 6502 intentionally pushes <code>$0202</code> (the address of the <strong>third byte of <code>JSR</code></strong>, i.e., <code>return_address &minus; 1</code>).</p>
+      <ul>
+        <li><strong>Silicon Gate Savings:</strong> During Cycle 1 and Cycle 2, <code>PC</code> increments twice from <code>$0200 &rarr; $0201 &rarr; $0202</code> while fetching opcode <code>$20</code> and target low byte <code>$00</code>. If the 6502 fetched target high byte <code>$03</code> in Cycle 3, it would overwrite <code>PC</code> before the return address was saved—forcing the CPU to allocate extra internal temporary latches for <code>PC</code>.</li>
+        <li><strong>Interleaved Stacking (Cycles 3–5):</strong> Instead, the 6502 holds target low byte <code>$00</code> in the Input Data Latch, pauses <code>PC</code> at <code>$0202</code>, and immediately pushes <code>PCH</code> (<code>$02</code>) and <code>PCL</code> (<code>$02</code>) onto the stack in Cycles 4 and 5. Only in Cycle 6 does it read target high byte <code>$03</code> from <code>$0202</code> and load <code>PC = $0300</code>.</li>
+      </ul>
+
+      <div class="callout">
+        <strong>Endianness Contrast on the Bus:</strong> Program memory stores 16-bit operands in <strong>Little-Endian</strong> order (low byte <code>$00</code> at <code>$0201</code>, high byte <code>$03</code> at <code>$0202</code>). Conversely, because the stack grows downward, pushing <code>PCH</code> first (<code>$01FF</code>) and <code>PCL</code> second (<code>$01FE</code>) leaves the return address stored in memory in <strong>Little-Endian</strong> order (<code>$02</code> at <code>$01FE</code>, <code>$02</code> at <code>$01FF</code>) so <code>RTS</code> can pull <code>PCL</code> first!
+      </div>
+    </section>
+
+    <!-- SECTION 2: CYCLE COMPARISON TABLE -->
+    <section>
+      <h2>2. Cycle-by-Cycle Comparison: <code>JSR $0300</code> vs. <code>RTS</code></h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Cycle</th>
+            <th><code>JSR $0300</code> (6 Cycles)</th>
+            <th><code>RTS</code> (6 Cycles)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>T1</strong></td>
+            <td>Fetch opcode <code>$20</code> from <code>$0200</code>; <code>PC &rarr; $0201</code>.</td>
+            <td>Fetch opcode <code>$60</code> from <code>$0305</code>; <code>PC &rarr; $0306</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>T2</strong></td>
+            <td>Fetch target low byte <code>$00</code> from <code>$0201</code>; <code>PC &rarr; $0202</code>.</td>
+            <td>Dummy read at <code>$0306</code>; load <code>$0100 + SP</code> (<code>$01FD</code>) into Address Buffer.</td>
+          </tr>
+          <tr>
+            <td><strong>T3</strong></td>
+            <td>Dummy read at stack slot <code>$01FF</code> while holding <code>ADL = $00</code>.</td>
+            <td>Dummy read at empty slot <code>$01FD</code>; ALU pre-increments <code>SP</code> (<code>$FD &rarr; $FE</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>T4</strong></td>
+            <td>Write <code>PCH</code> (<code>$02</code>) to <code>$01FF</code> (<code>R/W = 0</code>); ALU decrements <code>SP</code> (<code>$FF &rarr; $FE</code>).</td>
+            <td>Pull saved <code>PCL</code> (<code>$02</code>) from <code>$01FE</code>; ALU increments <code>SP</code> (<code>$FE &rarr; $FF</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>T5</strong></td>
+            <td>Write <code>PCL</code> (<code>$02</code>) to <code>$01FE</code> (<code>R/W = 0</code>); ALU decrements <code>SP</code> (<code>$FE &rarr; $FD</code>).</td>
+            <td>Pull saved <code>PCH</code> (<code>$02</code>) from <code>$01FF</code>; restore <code>PC = $0202</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>T6</strong></td>
+            <td>Read target high byte <code>$03</code> from <code>$0202</code> (<code>R/W = 1</code>); load <code>PC = $0300</code>.</td>
+            <td>Dummy read at <code>$0202</code> while PC incrementer computes <code>PC + 1 = $0203</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3: VECTOR FLOWCHART -->
+    <section>
+      <h2>3. Hardware Flowchart: Subroutine Call (<code>JSR</code>) &amp; Return (<code>RTS</code>)</h2>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 880 500" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MOS 6502 JSR and RTS Flowchart">
+          <defs>
+            <marker id="fc2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f2942" />
+            </marker>
+          </defs>
+
+          <rect x="8" y="8" width="864" height="484" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="24" y="34" font-family="sans-serif" font-size="14" font-weight="bold" fill="#0f2942">FLOWCHART: JSR ($20) CALL &amp; RTS ($60) RETURN STACK MECHANICS</text>
+
+          <!-- Left Column: JSR -->
+          <rect x="55" y="54" width="330" height="44" rx="22" fill="#0f2942" />
+          <text x="220" y="81" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">JSR $0300: T1 Fetch $20, T2 Fetch ADL ($00)</text>
+
+          <line x1="220" y1="98" x2="220" y2="128" stroke="#0f2942" stroke-width="2" marker-end="url(#fc2)" />
+
+          <rect x="55" y="130" width="330" height="58" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+          <text x="220" y="153" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">T3: Hold PC = $0202 (Return &minus; 1)</text>
+          <text x="220" y="171" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#475569">Dummy read at $0100 + SP; buffer ADL ($00)</text>
+
+          <line x1="220" y1="188" x2="220" y2="218" stroke="#0f2942" stroke-width="2" marker-end="url(#fc2)" />
+
+          <rect x="55" y="220" width="330" height="66" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="2" />
+          <text x="220" y="244" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#be123c">T4–T5: Push PCH ($02) then PCL ($02)</text>
+          <text x="220" y="262" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#9f1239">R/W = 0 (Write); ALU decrements SP twice</text>
+
+          <line x1="220" y1="286" x2="220" y2="316" stroke="#0f2942" stroke-width="2" marker-end="url(#fc2)" />
+
+          <rect x="55" y="318" width="330" height="62" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="220" y="341" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">T6: Fetch ADH ($03) from $0202</text>
+          <text x="220" y="359" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#0369a1">Load PC = $0300 &rarr; Execute Subroutine</text>
+
+          <!-- Connector to Right Column -->
+          <path d="M 385 349 L 435 349 L 435 76 L 483 76" fill="none" stroke="#0f2942" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#fc2)" />
+
+          <!-- Right Column: RTS -->
+          <rect x="485" y="54" width="340" height="44" rx="22" fill="#0f2942" />
+          <text x="655" y="81" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">RTS ($60): T1 Fetch $60, T2 Dummy Read</text>
+
+          <line x1="655" y1="98" x2="655" y2="128" stroke="#0f2942" stroke-width="2" marker-end="url(#fc2)" />
+
+          <rect x="485" y="130" width="340" height="58" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="655" y="153" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#92400e">T3: Dummy Read Empty Slot ($0100 + SP)</text>
+          <text x="655" y="171" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#78350f">ALU pre-increments SP ($FD &rarr; $FE)</text>
+
+          <line x1="655" y1="188" x2="655" y2="218" stroke="#0f2942" stroke-width="2" marker-end="url(#fc2)" />
+
+          <rect x="485" y="220" width="340" height="66" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="2" />
+          <text x="655" y="244" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#15803d">T4–T5: Pull PCL ($02) then PCH ($02)</text>
+          <text x="655" y="262" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#166534">R/W = 1 (Read); Restore PC = $0202</text>
+
+          <line x1="655" y1="286" x2="655" y2="316" stroke="#0f2942" stroke-width="2" marker-end="url(#fc2)" />
+
+          <rect x="485" y="318" width="340" height="62" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+          <text x="655" y="341" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f2942">T6: Dummy Read $0202 &amp; PC + 1</text>
+          <text x="655" y="359" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#0369a1">PC = $0203 &rarr; Fetch Next Caller Opcode</text>
+
+          <!-- Bottom Note -->
+          <rect x="55" y="412" width="770" height="52" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="440" y="435" font-family="sans-serif" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#0f2942">Key HND Takeaway: Balanced Stack Frames</text>
+          <text x="440" y="453" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#475569">Any PHA/PHP executed inside a subroutine must be matched by PLA/PLP before RTS, or RTS will pull data bytes as PC!</text>
+        </svg>
+        <p class="caption">Figure 1: Side-by-side hardware flow of JSR $0300 (6 cycles) pushing PC&minus;1 and RTS (6 cycles) pulling and incrementing PC+1.</p>
+      </div>
+    </section>
+
+  </main>
+
+</body>
+</html>
